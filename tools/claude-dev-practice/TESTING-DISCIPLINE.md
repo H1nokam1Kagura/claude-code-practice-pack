@@ -95,8 +95,10 @@ the difference.
 
 Most real damage happens on a path nobody exercised. Worth explicit tests:
 
-- **The degraded mode.** `freshness.py --no-connector` exits 2 and banners the report. There is a
-  test that a check which could not run reports SKIPPED and never PASS.
+- **The degraded mode.** [`freshness.py`](../claude-compliance-toolkit/freshness.py)
+  `--no-connector` exits 2 and banners the report, and
+  [`test_freshness.py`](../claude-compliance-toolkit/test_freshness.py) asserts it: a check that
+  could not run reports SKIPPED and never PASS.
 - **The unknown answer.** `_Wt-BranchSuperseded` returns `null` — not `false` — for an unresolvable
   ref, and a test asserts exactly that. "Unknown" collapsing into "no" is how a false negative gets
   manufactured.

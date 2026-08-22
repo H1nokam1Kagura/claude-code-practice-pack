@@ -128,22 +128,17 @@
       {
         "document": "tools/claude-dev-practice/CODING-WITH-CLAUDE-CODE.md",
         "token": "scan.py",
-        "reason": "Named bare, in the compliance narrative. It resolves in this repository under skills/build-compliance/scripts/ and lands in the pack at compliance/ under build order 9, so this entry is transitional: the assembly step rewrites the citation, and this check then fails as stale, which is the moment to strike it."
-      },
-      {
-        "document": "tools/claude-dev-practice/TESTING-DISCIPLINE.md",
-        "token": "freshness.py",
-        "reason": "Same as scan.py above -- a bare script name in the compliance narrative, resolving in this repository and lifted into compliance/ by the assembly step."
+        "reason": "Named bare, in the compliance narrative. THIS BOUNDARY IS NOW SETTLED RATHER THAN TRANSITIONAL, and the previous reason on this entry is why the change is recorded here: it predicted the whole compliance half landing in the pack, so that the citation would be rewritten and this entry would fail as stale. Half of that happened on 2026-08-22. The generic core DID land, as tools/claude-compliance-toolkit -- the Finding contract, the redaction chokepoint, the verdict ladder and the freshness gate -- and scan.py deliberately did NOT, because every finding it raises names a control id and a policy document belonging to one organisation. Shipping it would hand a recipient a scanner citing authority they cannot resolve, which is worse than no scanner. So the sentence is about enforcement that exists in the source repository, not about a file the recipient can open, and this entry is the permanent record of that decision rather than a note awaiting a lift."
       },
       {
         "document": "tools/claude-dev-practice/TESTING-DISCIPLINE.md",
         "token": "skills/build-compliance/scripts/test_scan.py",
-        "reason": "Cited by its repository path, twice in this document, as the source of two tests the pack lifts verbatim. One entry covers both citations because the key is document plus token: the two mentions are the same claim about the same file, and keying on line numbers would have made this registry rot on any edit above them."
+        "reason": "Cited by its repository path, twice in this document, as the source of two tests the pack lifts verbatim. One entry covers both citations because the key is document plus token: the two mentions are the same claim about the same file, and keying on line numbers would have made this registry rot on any edit above them. Settled rather than pending as of 2026-08-22: the shippable counterparts are tools/claude-compliance-toolkit/test_findings.py and its test_freshness.py, which cover the core and the freshness gate. test_scan.py itself stays behind with the check modules it exercises, for the reason on the scan.py entries."
       },
       {
         "document": "tools/claude-dev-practice/GIT-AND-REVIEW.md",
         "token": "skills/build-compliance/scripts/scan.py",
-        "reason": "Cited by its repository path as the source of the degrade-to-SKIPPED pattern. Lifted into compliance/ by the assembly step, at which point the citation is rewritten and this entry fails as stale."
+        "reason": "Named by its repository path, in the compliance narrative. THIS BOUNDARY IS NOW SETTLED RATHER THAN TRANSITIONAL, and the previous reason on this entry is why the change is recorded here: it predicted the whole compliance half landing in the pack, so that the citation would be rewritten and this entry would fail as stale. Half of that happened on 2026-08-22. The generic core DID land, as tools/claude-compliance-toolkit -- the Finding contract, the redaction chokepoint, the verdict ladder and the freshness gate -- and scan.py deliberately did NOT, because every finding it raises names a control id and a policy document belonging to one organisation. Shipping it would hand a recipient a scanner citing authority they cannot resolve, which is worse than no scanner. So the sentence is about enforcement that exists in the source repository, not about a file the recipient can open, and this entry is the permanent record of that decision rather than a note awaiting a lift."
       },
       {
         "document": "tools/claude-dev-practice/GIT-AND-REVIEW.md",
@@ -168,6 +163,14 @@
     {
       "path": "claude-permission-toolkit/guard-probes.json",
       "reason": "The shared probe corpus for the two secret guards. Every probe is a command carrying a credential-shaped literal on purpose -- that is what the guards are asked to block -- so a secret scanner reads this file as a wall of leaks. Registered rather than narrowed: the alternative is patterns loose enough to miss the real thing."
+    },
+    {
+      "path": "claude-compliance-toolkit/test_findings.py",
+      "reason": "The worked-example corpus for the redaction chokepoint: one credential-shaped literal per pattern class, present precisely so the test can assert the value does NOT survive redact(). A secret scanner therefore reads the table as a wall of leaks. Registered rather than narrowed -- generating the samples would test the generator, and loosening the patterns to spare this file would miss the real thing. Every literal is either a published vendor example or visibly fictional, and none is a live credential of anything."
+    },
+    {
+      "path": "claude-compliance-toolkit/check_compliance_parity.py",
+      "reason": "Same fixture class as the test above and for the same reason: the parity gate probes both copies of redact() with credential-shaped strings, because agreeing on the pattern list while disagreeing on how a match is REWRITTEN is the divergence a class-name comparison cannot see. The probes must therefore be real literals rather than placeholders."
     }
   ]
 }

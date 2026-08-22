@@ -137,6 +137,11 @@ merge is an informed one rather than an optimistic one.
 - **`claude-session-toolkit/`** — handoff and memory-tending discipline
 - **`claude-authoring-toolkit/`** — a frontmatter contract for skills, a linter, and a triggering
   eval that probes what should *not* fire as well as what should
+- **`claude-compliance-toolkit/`** — reviewing a build against written rules without inventing
+  authority: the redaction chokepoint every finding passes through before it is printed, the
+  verdict ladder that separates *I did not run this* from *it ran and measured nothing*, and a
+  staleness gate over the documents a control catalog mirrors. Its README says plainly which half
+  is missing and why
 
 ### Gates — `tools/practice-gate/` and `tools/Test-*.ps1`
 

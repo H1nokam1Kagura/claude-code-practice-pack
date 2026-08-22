@@ -128,6 +128,25 @@ jobs:
         shell: pwsh
         run: python tools/claude-permission-toolkit/check_guard_parity.py
 
+      - name: Compliance core controls
+        shell: pwsh
+        run: python tools/claude-compliance-toolkit/test_findings.py
+
+      - name: Policy-freshness gate behaves as documented
+        shell: pwsh
+        run: python tools/claude-compliance-toolkit/test_freshness.py
+
+      # The plain run below reports exit 2 in a tree without the skill -- a recipient's clone --
+      # which the local runner records as SKIPPED rather than green. Here the sibling is present,
+      # so 2 would itself be the finding.
+      - name: Compliance parity gate can fail (negative controls)
+        shell: pwsh
+        run: python tools/claude-compliance-toolkit/check_compliance_parity.py --self-test
+
+      - name: The two compliance cores are in parity
+        shell: pwsh
+        run: python tools/claude-compliance-toolkit/check_compliance_parity.py
+
       # --harness names the second side explicitly. A distribution lays the compliance half out
       # differently, and a gate that guessed would report "not applicable" on a tree that has it.
       - name: Arbitrary-execution detectors are in parity

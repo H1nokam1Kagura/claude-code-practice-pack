@@ -1,0 +1,67 @@
+{
+  "_README": [
+    "GENERIC STARTER. Copy to source-map.json beside freshness.py and replace every entry with",
+    "your own. freshness.py reports which of the two it loaded on every run, and prints a banner",
+    "when it fell back to this file -- because a run against placeholders can report every",
+    "document 'pinned' while having looked at none of yours.",
+    "",
+    "WHAT AN ENTRY IS. One row per document your control catalog mirrors. The catalog is only as",
+    "trustworthy as the pin, so the pin is the thing under test, not the catalog text.",
+    "",
+    "  id               stable slug. It is the join key between this file and your catalog, and",
+    "                   the key the agent writes its observation under. Renaming one silently",
+    "                   orphans a control, so treat it as permanent.",
+    "  title            what a human calls the document.",
+    "  uri              what the reading side dereferences. Any scheme its connector understands.",
+    "  pinned_modified  the last-modified timestamp AS OF the reading that produced your catalog",
+    "                   text. NEVER edit this alone: re-pinning without re-reading silences the",
+    "                   alarm and leaves the stale clause in place, which is the exact drift this",
+    "                   gate exists to catch.",
+    "  binding          true only if the document states requirements. A false here caps any",
+    "                   finding drawn from it at SHOULD -- see cap_verdict() in findings.py.",
+    "  tier             free label, reported in the run output. Optional.",
+    "  families         which catalog families this document backs. Optional; used for the",
+    "                   'what do I re-read' answer when a document moves.",
+    "",
+    "excluded_deliberately is the reverse half: a document you decided NOT to mirror, with the",
+    "reason. Without it, 'we never covered that' and 'we lost the row' look identical."
+  ],
+  "schema_version": 1,
+  "pinned_at": "1970-01-01",
+  "pinned_by": "replace-me",
+  "documents": [
+    {
+      "id": "example-binding-standard",
+      "title": "Example Secure Coding Standard",
+      "tier": "standard",
+      "binding": true,
+      "families": ["A"],
+      "uri": "https://example.invalid/standards/secure-coding",
+      "pinned_modified": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "example-binding-policy",
+      "title": "Example Acceptable Use Policy",
+      "tier": "policy",
+      "binding": true,
+      "families": ["B", "C"],
+      "uri": "https://example.invalid/policies/acceptable-use",
+      "pinned_modified": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "example-guidance",
+      "title": "Example Implementation Patterns guide",
+      "tier": "guidance",
+      "binding": false,
+      "families": ["D"],
+      "uri": "https://example.invalid/guides/implementation-patterns",
+      "pinned_modified": "1970-01-01T00:00:00Z"
+    }
+  ],
+  "excluded_deliberately": [
+    {
+      "title": "Example superseded standard",
+      "reason": "Withdrawn and replaced by the Example Secure Coding Standard above. Kept here so that 'deliberately not mirrored' stays distinguishable from 'we lost the row'."
+    }
+  ]
+}
