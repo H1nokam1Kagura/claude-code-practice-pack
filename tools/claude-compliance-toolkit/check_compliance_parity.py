@@ -77,6 +77,11 @@ REDACT_PROBES = [
     "nothing secret here at all, just prose about a deny floor",
 ]
 
+# The credential-shaped half of the first probe, taken FROM the table rather than written again,
+# so this file holds one such literal and not two that could drift apart.
+PAT_PROBE = REDACT_PROBES[0].split(": ", 1)[1]
+
+
 # Probes for the freshness verdict ladder. (rows, expected-shape) -- the expectation is only that
 # the two agree, so the values are chosen to walk every branch including the empty table.
 FRESHNESS_PROBES = [
@@ -153,6 +158,16 @@ def compare_findings(a, b) -> list[str]:
         if pa[name] != pb[name]:
             out.append(f"findings: pattern for {name!r} differs between the copies")
 
+    # The pipeline is the one place a stage can be added, so a stage added on one side only is a
+    # divergence rather than a difference of opinion -- and it is invisible in every other
+    # comparison here, because both copies would still hold identical constants and patterns.
+    pa = [fn.__name__ for fn in getattr(a, "PIPELINE", ())]
+    pb = [fn.__name__ for fn in getattr(b, "PIPELINE", ())]
+    if pa != pb:
+        out.append(f"findings: PIPELINE differs -- here {pa}, sibling {pb}")
+    if not pa:
+        out.append("findings: PIPELINE is empty or absent here -- finalize() would apply nothing")
+
     for probe in REDACT_PROBES:
         if a.redact(probe) != b.redact(probe):
             out.append(f"findings: redact() disagrees on {probe[:40]!r}")
@@ -182,6 +197,20 @@ def compare_findings(a, b) -> list[str]:
                             ux_cost=b.UX_REAL, ux_note=note))
         if ra.detail != rb.detail:
             out.append(f"findings: the cost-note rule disagrees for ux_note={note!r}")
+
+    # The fold, end to end. Each stage is probed above; this asks whether the composition the
+    # callers actually use agrees, which is the thing a producer depends on.
+    fa, fb = getattr(a, "finalize", None), getattr(b, "finalize", None)
+    if (fa is None) != (fb is None):
+        out.append("findings: finalize() exists on only one copy")
+    elif fa is not None:
+        def dirty(m):
+            return m.Finding(control="D1", verdict=m.MUST, summary="s", source="guidance",
+                             detail="leak " + PAT_PROBE, remediation="gate it",
+                             ux_cost=m.UX_REAL, ux_note="", binding=False)
+        ra, rb = fa(dirty(a)), fb(dirty(b))
+        if ra.to_dict() != rb.to_dict():
+            out.append("findings: finalize() disagrees on a finding needing every stage")
 
     return out
 
@@ -256,6 +285,7 @@ def run(sibling: Path) -> int:
     print(f"  in parity: {len(dataclasses.fields(a_find.Finding))} Finding field(s), "
           f"{len(a_find._SECRET_PATTERNS)} secret class(es), "
           f"{len(a_find.VERDICT_ORDER)} verdict(s), "
+          f"{len(getattr(a_find, 'PIPELINE', ()))} pipeline stage(s), "
           f"{len(REDACT_PROBES)} redaction probe(s), "
           f"{len(FRESHNESS_PROBES)} exit-ladder probe(s)")
     print("  exit 0")
@@ -270,6 +300,35 @@ def self_test() -> int:
     a comparator that returns "differs" for everything would pass this.
     """
     ok = True
+
+    # FIRST, AND WRAPPED, because this is the control whose absence gets misdiagnosed. Both
+    # freshness copies rebind stdout at import; the fix for that -- detaching the wrapper load()
+    # discards, rather than letting it fall out of scope and close the real stdout with it -- was
+    # itself unguarded until 2026-08-22. Without it the SECOND freshness load raises on a closed
+    # file, and since every control below performs such a load, the regression surfaced as a
+    # traceback inside freshness.py: the symptom named the sibling and the cause was here. Running
+    # it first, and reporting through sys.__stderr__ which nothing here rebinds, makes the failure
+    # say what actually broke.
+    try:
+        for i in range(3):
+            load(HERE / "freshness.py", f"_selftest_stdout_{i}")
+        if sys.stdout.closed:
+            raise ValueError("stdout is closed")
+        sys.stdout.write("")
+        print("  ok  stdout survives repeated module loads")
+    except (ValueError, OSError) as exc:
+        # RETURN, do not carry on. Every control below loads a module too, so each would fail
+        # inside the file it loaded and bury this line under tracebacks naming the sibling. There
+        # is also nothing to learn from running them: they would be reporting onto a stream that
+        # cannot be written, which is the "ran and measured nothing" state this codebase refuses to
+        # paper over. One cause, named once, and a failing exit code.
+        sys.__stderr__.write(
+            f"  !! stdout did not survive repeated module loads -- {exc}\n"
+            "     load() must DETACH the wrapper it discards. Dropping it closes the real\n"
+            "     stdout, and every control below would then fail inside the module it loads,\n"
+            "     which is why this one runs first and stops here.\n"
+            "  SELF-TEST FAIL\n")
+        return EXIT_FAIL
 
     real = load(HERE / "findings.py", "_selftest_real")
     twin = load(HERE / "findings.py", "_selftest_twin")
@@ -311,6 +370,16 @@ def self_test() -> int:
         ok = False
     else:
         print("  ok  a changed exit code is caught")
+
+    # THE SCOPE CASE, which is the branch every recipient hits and the one this file documents
+    # most loudly. It was verified by hand when the gate was written, which is not a control:
+    # nothing would notice if a refactor turned "no sibling here" into a pass.
+    code = run(Path(__file__).resolve().parent / "no-sibling-should-ever-be-here")
+    if code != EXIT_NOT_HERE:
+        print(f"  !! an absent sibling returned {code}, not {EXIT_NOT_HERE}")
+        ok = False
+    else:
+        print(f"  ok  an absent sibling is {EXIT_NOT_HERE} -- never a pass")
 
     print("-" * 78)
     print("  SELF-TEST PASS" if ok else "  SELF-TEST FAIL")

@@ -17,6 +17,10 @@ THREE OF THESE ARE WRITTEN AGAINST THE SHAPE, NOT THE CONTENTS, and that is the 
     silently to the front or the back of a report.
   * every pattern class must actually redact its own example. A pattern that stops matching leaves
     a scanner that looks exactly like a clean tree.
+  * every Finding-to-Finding transform in the module must be IN the pipeline, or declared outside
+    it on purpose. That is the control the cost-note rule needed and did not have: it shipped as a
+    function nobody was obliged to call, and a stage nothing invokes looks exactly like a stage
+    whose condition never fired.
 
 STDLIB ONLY, no network, no temp files, runs in well under a second.
 """
@@ -171,6 +175,79 @@ class TestRealCostMustStateItself(unittest.TestCase):
         f = F.Finding(control="B3", verdict=F.SHOULD, summary="s", source="x",
                       ux_cost=F.UX_FREE)
         self.assertNotIn("ux_note", F.annotate_missing_cost_note(f).detail)
+
+
+class TestChokepointIsSingleAndComplete(unittest.TestCase):
+    """finalize() is the only call a producer should make, so it has to be provably whole.
+
+    The rule this guards was itself the counter-example. annotate_missing_cost_note() was added on
+    2026-08-22 as a function a caller had to remember, which is the exact shape the surrounding
+    documents forbid -- and nothing would have noticed if its one caller had never been wired up,
+    because a stage that is never invoked is indistinguishable from a stage whose condition never
+    fires.
+    """
+
+    # Drawn from the table above rather than written out again: a second literal would be a second
+    # thing to keep in step, and this file's whole subject is what happens when a value is copied.
+    SECRET = SAMPLES["databricks-pat"][1]
+
+    def _dirty(self) -> F.Finding:
+        """One finding that needs all three stages at once, so an omission cannot hide."""
+        return F.Finding(
+            control="D1", verdict=F.MUST, summary="s", source="Example guidance",
+            detail=f"leak {self.SECRET}", remediation="add a gate",
+            ux_cost=F.UX_REAL, ux_note="", binding=False,
+        )
+
+    def test_finalize_applies_every_stage(self):
+        out = F.finalize(self._dirty())
+        self.assertEqual(out.verdict, F.SHOULD, "cap_verdict did not run")
+        self.assertIn("capped to SHOULD", out.detail, "cap_verdict did not run")
+        self.assertIn("ux_note is empty", out.detail, "the cost-note rule did not run")
+        self.assertNotIn(self.SECRET, out.detail, "redaction did not run")
+
+    def test_finalize_is_exactly_the_declared_pipeline(self):
+        """The composition is the spec, so drift between them is a finding rather than a detail."""
+        composed = self._dirty()
+        for stage in F.PIPELINE:
+            composed = stage(composed)
+        self.assertEqual(F.finalize(self._dirty()).to_dict(), composed.to_dict())
+
+    def test_every_finding_transform_is_in_the_pipeline_or_declared_outside_it(self):
+        """The reverse direction, and the one that would have caught the original defect.
+
+        A transform present in the module but absent from PIPELINE is a rule nobody applies. Only
+        finalize() itself is legitimately outside, because it IS the fold.
+        """
+        outside_on_purpose = {"finalize"}
+        in_pipeline = {fn.__name__ for fn in F.PIPELINE}
+        transforms = set()
+        for name in dir(F):
+            if name.startswith("_"):
+                continue
+            fn = getattr(F, name)
+            if not callable(fn):
+                continue
+            ann = getattr(fn, "__annotations__", {})
+            params = [v for k, v in ann.items() if k != "return"]
+            if ann.get("return") == "Finding" and params == ["Finding"]:
+                transforms.add(name)
+        self.assertEqual(
+            transforms - in_pipeline - outside_on_purpose, set(),
+            "a Finding transform exists that finalize() never applies -- add it to PIPELINE, or "
+            "to this test's outside_on_purpose set with the reason written in the module",
+        )
+        self.assertTrue(in_pipeline <= transforms,
+                        "PIPELINE names something that is not a Finding-to-Finding transform")
+
+    def test_finalize_does_not_accumulate_on_a_second_pass(self):
+        """The other polarity. A chokepoint that re-annotates every time would double its warnings
+        in any caller that finalised twice, and they would pile up silently inside the report."""
+        def clean():
+            return F.Finding(control="A1", verdict=F.SHOULD, summary="s",
+                             source="Example standard", ux_cost=F.UX_FREE, binding=True)
+        self.assertEqual(F.finalize(clean()).to_dict(),
+                         F.finalize(F.finalize(clean())).to_dict())
 
 
 if __name__ == "__main__":

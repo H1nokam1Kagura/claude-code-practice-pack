@@ -187,3 +187,33 @@ def annotate_missing_cost_note(f: Finding) -> Finding:
             " [WARNING: ux_cost is 'real' and ux_note is empty -- the ongoing friction was never "
             "stated, so this remediation reads as free]")
     return f
+
+
+# ── THE CHOKEPOINT ────────────────────────────────────────────────────────────────────────
+#
+# Three transforms have to happen to every finding before it is serialised, and until this
+# existed a caller had to remember all three and call them in the right order. That is the shape
+# this whole tool argues against: a guarantee that depends on somebody remembering to apply it is
+# not a guarantee. The cost-note rule was added on 2026-08-22 with exactly that defect -- it
+# shipped as a function nobody was obliged to call, tested in isolation, and reachable only by a
+# caller who had read the note asking them to call it.
+#
+# OMISSION IS THE FAILURE MODE, NOT ORDER. Getting the order wrong is visible in the output; a
+# missing stage looks exactly like a finding that did not need it. So the stages are DATA and
+# finalize() folds over them: a new stage is added in one place, every caller gets it, and
+# check_compliance_parity.py compares the tuple by name across both copies, so a stage added on
+# one side and not the other is a divergence rather than a difference of opinion.
+PIPELINE = (cap_verdict, annotate_missing_cost_note, redact_finding)
+
+
+def finalize(f: Finding) -> Finding:
+    """Apply every pre-serialisation transform, in order. The ONLY call a caller needs.
+
+    Use this rather than the stages individually. They stay public because the tests target them
+    one at a time -- a stage proved only through the composition is a stage whose own failure is
+    hard to localise -- but a production caller reaching for one of them by hand is reaching past
+    the guarantee.
+    """
+    for stage in PIPELINE:
+        f = stage(f)
+    return f

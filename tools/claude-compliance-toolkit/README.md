@@ -67,10 +67,23 @@ reader — after which every later finding, including the correct ones, is disco
 
 **5. Every suggestion carries its cost.** `none` / `low` / `real`, and a `real` cost must say what
 the friction actually *is*. An unstated real cost reads as free, gets adopted, degrades the
-workflow, and teaches the owner to discount the next suggestion. That requirement lived in prose
-for as long as this core existed; `annotate_missing_cost_note()` (added 2026-08-22) makes it
-mechanical, and it annotates rather than raises — for the same reason an unknown control id already
-annotates: a report that names its own gap is worth more than a scan that died producing nothing.
+workflow, and teaches the owner to discount the next suggestion. `annotate_missing_cost_note()`
+enforces it, and it annotates rather than raises — for the same reason an unknown control id
+already annotates: a report that names its own gap is worth more than a scan that died producing
+nothing.
+
+> **That rule is also this file's worked example of getting rule 1 wrong.** It was added on
+> 2026-08-22 as a function a caller had to *remember to call* — the exact shape the sentence at the
+> top of this README forbids — and it was called from one place, so nothing would have noticed if
+> that one call had never been wired up. A stage nothing invokes is indistinguishable from a stage
+> whose condition never fires. The fix was to stop having stages a caller assembles by hand: see
+> below.
+
+**So there is one call, and the stages are data.** `finalize()` folds over `PIPELINE`, and a
+producer calls that and nothing else. `test_findings.py` asserts both directions — that `finalize`
+is exactly the composition of `PIPELINE`, and that every `Finding`-to-`Finding` transform in the
+module is *in* `PIPELINE` or declared outside it on purpose, so adding a stage and forgetting to
+register it fails the suite instead of quietly never running.
 
 > **Declining a remediation on cost grounds is a legitimate, closed outcome.** Record it and move
 > on. A tool that re-raises a knowingly-accepted cost on every run is one people stop running.
@@ -79,7 +92,7 @@ annotates: a report that names its own gap is worth more than a scan that died p
 
 | File | What it is |
 |---|---|
-| [`findings.py`](findings.py) | The core. `Finding` — the only shape a check may return — the verdict ladder, the cost vocabulary, `redact()` and its chokepoint, `cap_verdict()`, `annotate_missing_cost_note()` |
+| [`findings.py`](findings.py) | The core. `Finding` — the only shape a check may return — the verdict ladder, the cost vocabulary, `redact()`, and `finalize()`: the single pre-serialisation call, folding over a `PIPELINE` of stages rather than leaving a caller to compose them |
 | [`test_findings.py`](test_findings.py) | Controls for it. Three are written against the *shape* rather than the contents: every string field must be redacted, every verdict must have a rank, every pattern class must redact its own worked example |
 | [`freshness.py`](freshness.py) | The staleness gate. Proves the documents your catalog mirrors have not moved under it, or declares that it could not |
 | [`test_freshness.py`](test_freshness.py) | Controls for the gate, every one of them two-polarity |
@@ -177,17 +190,24 @@ This copy and the skill's are not meant to be byte-identical: each names the tab
 each docstring is addressed to a different reader. Neither may import the other, because the two
 ship separately, so the duplication is deliberate and
 [`check_compliance_parity.py`](check_compliance_parity.py) is the control that makes it safe. It
-compares the **specification** — constants, the `Finding` field set, the pattern classes — and then
-the **behaviour** over a shared probe table, which is the half that would break silently: two
-verdict ladders that rank `SKIPPED` differently produce reports that sort differently while
-agreeing on every individual line.
+compares the **specification** — constants, the `Finding` field set, the pattern classes, and the
+`PIPELINE` stage list by name — and then the **behaviour** over a shared probe table, which is the
+half that would break silently: two verdict ladders that rank `SKIPPED` differently produce reports
+that sort differently while agreeing on every individual line, and a stage added to one copy only
+is invisible to every other comparison here.
 
 It exits **2, never 0, when the sibling is not in this tree**, because a comparison that did not
 happen is not a parity result. Distributed on its own, that is the expected outcome and it says so.
 
 `--self-test` proves the comparison can fail — a renamed constant, a swapped ranking, a changed
 exit code — and also that two identical copies still come back clean, since a comparator that
-reported "differs" for everything would otherwise pass.
+reported "differs" for everything would otherwise pass. Two of its controls are about the gate
+itself rather than the copies: that an absent sibling really returns 2 and not a pass, which is the
+branch every recipient hits and was verified only by hand until 2026-08-22; and that repeatedly
+loading a module leaves this process's own `stdout` usable, which is the fix that made the gate
+legible at all. That control runs **first** and stops the run when it fails, because every control
+after it loads a module too, and they would each fail inside the file they loaded — burying one
+cause under tracebacks that name the wrong file.
 
 The reason it exists rather than a note asking people to keep the copies in step: the cost-note
 rule above was added to one copy on 2026-08-22 and had to be added to the other by hand.
