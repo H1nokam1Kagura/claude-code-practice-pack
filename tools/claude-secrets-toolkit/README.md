@@ -10,7 +10,7 @@ deliberately in [`SPEC.md`](SPEC.md) rather than left for a reader to discover.
 | File | What it is |
 |------|------------|
 | [`SPEC.md`](SPEC.md) | The specification. Four surfaces, nine requirements, and a conformance table saying which this pack meets. |
-| [`redact_output.py`](redact_output.py) | A `PostToolUse` hook. Rewrites tool output before the model sees it — surface S3. |
+| [`redact_output.py`](redact_output.py) | A `PostToolUse` hook. Rewrites tool output before the model sees it — surface S3, for output that has `stdout`/`stderr` fields only. |
 | [`scan_session.py`](scan_session.py) | A gate over transcripts, memory files and deliverables — surface S4. |
 | [`secret-class-controls.json`](secret-class-controls.json) | A worked example and a counter-example for every class, asserted on every run. |
 | [`settings.snippet.json`](settings.snippet.json) | The wiring to merge into your settings. Nothing installs itself. |
@@ -30,7 +30,7 @@ python tools/claude-secrets-toolkit/scan_session.py PATH...        # scan someth
 |---|---|---|---|
 | S1 | The command about to run | before execution | `PreToolUse` guard — `tools/claude-permission-toolkit/` |
 | S2 | The file about to be read | before the read | permission floor — `tools/claude-permission-toolkit/` |
-| S3 | The output coming back | before it reaches context | `redact_output.py` |
+| S3 | The output coming back | before it reaches context | `redact_output.py` (shell-style output only) |
 | S4 | What outlives the session | on a scan | `scan_session.py` |
 
 Most writing on this subject covers S1 and reads as though it covered all four. S3 is the one
@@ -79,10 +79,17 @@ cheap to read past.
 Worth being precise, because the difference decides whether the control is worth anything.
 
 - **It can rewrite the output before the model processes it.** `PostToolUse` supports
-  `hookSpecificOutput.updatedOutput`, which replaces the `stdout`/`stderr`/`exit_code` the model
-  receives. This is redaction in flight, not a warning after the fact. *(Claude Code hooks
-  reference, read 2026-09-25 — registered in `tools/claude-dev-practice/VERIFIED-AGAINST.md`, because
-  that is a claim about harness behaviour and those go stale without announcing it.)*
+  `hookSpecificOutput.updatedToolOutput`, which replaces the tool's output before it is sent to the
+  model, for built-in tools as well as MCP tools, provided the replacement keeps the tool's own
+  output shape. This is redaction in flight, not a warning after the fact. The older
+  `updatedMCPToolOutput` is honoured for MCP tools only, and a field the harness does not recognise
+  is ignored without an error, so the field name is load-bearing. *(Claude Code hooks reference,
+  read 2026-12-09 — registered in `tools/claude-dev-practice/VERIFIED-AGAINST.md`, because that is a
+  claim about harness behaviour and those go stale without announcing it.)*
+- **It screens only `stdout` and `stderr`.** That is the shell-command output shape. Output with
+  neither field — a file the session read, a fetched page, most MCP results — passes through
+  **unscreened**, and the hook exits 0 in silence just as it does for clean output. S3 is covered
+  for shell output only; for everything else, S4 is the only control that sees the value.
 - **It cannot stop the command from having run.** Whatever the credential reached on the way — a
   log, a shell history, a remote service — it reached before the hook was called. Blocking belongs
   at S1.
@@ -112,8 +119,12 @@ reporting what it found — into a CI log that is more widely readable than the 
 | Exit | Meaning |
 |------|---------|
 | `0` | The scan ran, read something, and found nothing. |
-| `1` | Credentials found, **or** the scan measured nothing (INCONCLUSIVE), **or** the class controls failed. |
+| `1` | Credentials found, **or** the scan measured nothing (INCONCLUSIVE), **or** a named path does not exist (INCOMPLETE — reported as NOT SCANNED), **or** the class controls failed. |
 | `2` | The scan was not run and could not be — no classifier, no readable path. SKIPPED, never a pass. |
+
+A default artifact root that does not exist on the machine is listed as NOT SCANNED in the report,
+so the scope a PASS covers is always visible. Lines of any length are scanned; very long ones (a
+transcript entry often is) are classified in overlapping chunks, never skipped.
 
 INCONCLUSIVE shares its code with FAIL deliberately. An empty finding set is what a clean scan
 produces and also what a broken extractor produces; they must not share an outcome with success.

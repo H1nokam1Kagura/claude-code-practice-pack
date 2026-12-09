@@ -30,9 +30,10 @@ the run before a single file is read, because a scan whose instrument was not ve
 evidence.
 
 EXIT CONTRACT -- the same one every gate in this pack uses:
-  0  the scan ran, covered something, and found nothing
-  1  credentials were found, OR the scan ran and measured nothing (INCONCLUSIVE), OR the class
-     controls failed, OR the environment could not be resolved
+  0  the scan ran, covered something, every named root existed, and found nothing
+  1  credentials were found, OR the scan ran and measured nothing (INCONCLUSIVE), OR a named root
+     does not exist (INCOMPLETE -- reported NOT SCANNED), OR the class controls failed, OR the
+     environment could not be resolved
   2  the scan was deliberately not run, or could not be: no classifier, no readable path. SKIPPED,
      and never a pass
 
@@ -65,10 +66,27 @@ import _classifier  # noqa: E402 -- path must be set before this import resolves
 # .git holds packed objects that are binary from this script's point of view.
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
 
-# A line longer than this is almost certainly minified or a data blob, and reporting a class on it
-# tells a reader nothing they can act on. Counted and REPORTED rather than silently dropped, so
-# "nothing was skipped" and "the skip counter stopped incrementing" stay different facts.
+# A line longer than this is classified in overlapping chunks rather than whole, so one pathological
+# line cannot make the scan slow. It is NEVER skipped: a session transcript is JSON Lines, and one
+# entry routinely runs to tens of thousands of characters -- skipping long lines skipped the very
+# artifact S4 exists for. CHUNK_OVERLAP must exceed the longest credential a class can match, so a
+# value straddling a chunk boundary is still whole in the next chunk. Long lines are still COUNTED
+# and reported, so a reader can see how much of the scope was read this way.
 MAX_LINE = 4000
+CHUNK_OVERLAP = 512
+
+
+def classify_line(line, classify):
+    """Classes found anywhere in `line`, chunking it when it is over MAX_LINE."""
+    if len(line) <= MAX_LINE:
+        return set(classify(line))
+    found = set()
+    step = MAX_LINE - CHUNK_OVERLAP
+    for start in range(0, len(line), step):
+        found.update(classify(line[start:start + MAX_LINE]))
+        if start + MAX_LINE >= len(line):
+            break
+    return found
 
 
 def load_controls():
@@ -181,12 +199,11 @@ def scan(paths, classify, redact, show_redacted=False):
         for i, line in enumerate(text.splitlines(), start=1):
             lines_read += 1
             if len(line) > MAX_LINE:
-                long_lines += 1
-                continue
-            classes = classify(line)
+                long_lines += 1   # counted for the report; still scanned, in chunks
+            classes = classify_line(line, classify)
             if classes:
                 findings.append(
-                    (fp, i, sorted(set(classes)), redact(line).strip() if show_redacted else "")
+                    (fp, i, sorted(classes), redact(line).strip() if show_redacted else "")
                 )
     return findings, files_read, lines_read, unreadable, long_lines
 
@@ -267,6 +284,34 @@ def self_test():
         found2, _, _, _, _ = scan([clean], classify, redact)
         ok("a clean file yields nothing", [], found2)
 
+        # A transcript line is routinely tens of thousands of characters. A scanner that skips long lines
+        # skips the transcripts -- so a credential deep inside one, or straddling a chunk boundary, is found.
+        deep = Path(td) / "transcript.jsonl"
+        head = '{"a":"' + "x" * (MAX_LINE - len(secret) // 2 - 16) + " DB_TOKEN="
+        head = head[:MAX_LINE - len(secret) // 2]   # the value starts before MAX_LINE and ends after it
+        deep.write_text(head + secret + " " + "y" * (MAX_LINE * 3) + '"}\n', encoding="utf-8")
+        found3, _, _, _, _ = scan([deep], classify, redact)
+        ok("a credential inside a line over MAX_LINE is found", True,
+           any("databricks-pat" in f[2] for f in found3))
+        ok("...reported once for that line", 1, len(found3))
+        ok("...and the VALUE is never in the finding", True, all(secret not in repr(f) for f in found3))
+
+        # A named root that does not exist was NOT scanned, and must never read as a pass.
+        def run_main(argv):
+            import contextlib
+            import io
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = main(argv)
+            return code, buf.getvalue()
+
+        missing = str(Path(td) / "no-such-dir")
+        code, out = run_main([str(clean), missing])
+        ok("a missing named root is not a pass", EXIT_FOUND, code)
+        ok("...and it is reported as NOT SCANNED", True, "NOT SCANNED" in out and missing in out)
+        code, _ = run_main([str(clean)])
+        ok("control: the same scan without the missing root passes", EXIT_CLEAN, code)
+
     # An empty scan is INCONCLUSIVE, never clean.
     with tempfile.TemporaryDirectory() as td:
         _, files_read, _, _, _ = scan(list(iter_files([td])), classify, redact)
@@ -290,9 +335,9 @@ def self_test():
 def default_roots():
     """The artifacts a Claude Code session leaves behind, where they live by default.
 
-    Only paths that EXIST are returned, and the caller reports which ones were resolved -- a
-    default list that silently resolves to nothing is the fail-open this whole file is arranged
-    against.
+    Returns (existing, missing). The caller scans the first and reports the second as NOT SCANNED
+    -- a default list that silently shrinks to what happens to exist is the fail-open this whole
+    file is arranged against.
     """
     home = Path.home()
     candidates = [
@@ -300,7 +345,7 @@ def default_roots():
         home / ".claude" / "memory",     # memory store, when one is used
         Path.cwd(),                      # the working tree: handoffs, notes, deliverables
     ]
-    return [c for c in candidates if c.exists()]
+    return ([c for c in candidates if c.exists()], [c for c in candidates if not c.exists()])
 
 
 def main(argv=None):
@@ -342,8 +387,14 @@ def main(argv=None):
             print("    - %s" % f)
         return EXIT_FOUND
 
-    roots = args.paths or [str(p) for p in default_roots()]
-    if not roots:
+    if args.paths:
+        roots = [r for r in args.paths if Path(r).exists()]
+        named_missing = [r for r in args.paths if not Path(r).exists()]
+        default_missing = []
+    else:
+        found_roots, absent = default_roots()
+        roots, named_missing, default_missing = [str(p) for p in found_roots], [], [str(p) for p in absent]
+    if not roots and not named_missing:
         print("SESSION SECRET SCAN -- SKIPPED")
         print("  no paths given and none of the default artifact roots exists on this machine")
         return EXIT_SKIPPED
@@ -353,13 +404,17 @@ def main(argv=None):
         files, classify, redact, show_redacted=args.show_redacted)
 
     print("SESSION SECRET SCAN -- SPEC.md surface S4")
-    print("scope: %s" % ", ".join(str(r) for r in roots))
+    print("scope: %s" % (", ".join(str(r) for r in roots) or "(nothing)"))
+    for r in named_missing:
+        print("NOT SCANNED: %s -- named, but does not exist" % r)
+    for r in default_missing:
+        print("NOT SCANNED: %s -- default artifact root, does not exist on this machine" % r)
     print("=" * 78)
     print("Controls   PASS  %4d class(es) proved, each against its own example and counter-example"
           % len(controls))
-    print("Coverage   %s  %4d file(s) read, %d line(s); %d unreadable, %d over %d chars skipped"
-          % ("PASS" if files_read else "INCO", files_read, lines_read, unreadable, long_lines,
-             MAX_LINE))
+    print("Coverage   %s  %4d file(s) read, %d line(s); %d unreadable, %d over %d chars (scanned in chunks)"
+          % ("PASS" if files_read and not named_missing else "INCO", files_read, lines_read, unreadable,
+             long_lines, MAX_LINE))
 
     if not files_read:
         print("=" * 78)
@@ -382,6 +437,11 @@ def main(argv=None):
 
     print("Findings   PASS     0 line(s) carrying a credential class")
     print("=" * 78)
+    if named_missing:
+        print("RESULT: INCOMPLETE -- %d named root(s) do not exist and were NOT SCANNED. A root that was"
+              % len(named_missing))
+        print("        not read is not clean; fix the path or drop it from the scope.")
+        return EXIT_FOUND
     print("RESULT: PASS -- %d file(s) read and no credential class found" % files_read)
     return EXIT_CLEAN
 

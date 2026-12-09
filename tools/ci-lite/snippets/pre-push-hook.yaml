@@ -1,13 +1,18 @@
 # .pre-commit-config.yaml addition. `language: system` on purpose: managed Windows hosts block
 # the EXE wrappers pre-commit builds for venv hooks. Install with:
 #   pre-commit install --hook-type pre-push
+# The entry maps ci-lite's exit contract (README "Exit codes"): only 1, a real failure, blocks.
+# pre-commit fails a hook on ANY nonzero exit, so running ci_lite.py bare would block a push on
+# 3 (tool or config error) and 2 (PARTIAL), both of which the contract says to allow. verbose
+# keeps ci-lite's loud WARN visible on a push that is allowed.
 repos:
   - repo: local
     hooks:
       - id: ci-lite
         name: ci-lite (local and narrow; GitHub Actions is the gate)
         language: system
-        entry: python tools/ci-lite/ci_lite.py
+        entry: python -c "import subprocess, sys; r = subprocess.call([sys.executable, 'tools/ci-lite/ci_lite.py']); sys.exit(1 if r == 1 else 0)"
+        verbose: true
         pass_filenames: false
         always_run: true
         stages: [pre-push]

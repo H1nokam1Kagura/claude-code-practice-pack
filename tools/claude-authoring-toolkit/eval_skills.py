@@ -62,7 +62,10 @@ CREDENTIALS -- A KONG GATEWAY, OR A DIRECT KEY WHILE ONE STILL WORKS
     The Kong key is sent in the `x-kong-key` header; the SDK api_key is a placeholder. Send
     through a gateway only what its data policy allows -- skill descriptions and synthetic
     probes are the low-sensitivity case. With only ANTHROPIC_API_KEY set the tool behaves as
-    before (direct call) and prints a reminder that direct keys may be retiring.
+    before (direct call) and prints a reminder that direct keys may be retiring. A direct
+    ANTHROPIC_API_KEY is NEVER sent to a non-Anthropic ANTHROPIC_BASE_URL: with a gateway URL
+    set and no gateway key, the accuracy half is SKIPPED with the reason, rather than
+    forwarding the real key to the gateway.
 
 REQUIRES PyYAML for the accuracy half, which is the only half that reads a description; the
 anthropic SDK and an API credential for the same half, which is why both imports are deferred rather
@@ -96,15 +99,42 @@ EXIT_OK, EXIT_FAIL, EXIT_SKIPPED = 0, 1, 2
 # api_key is only a placeholder.
 KONG_KEY_HEADER = "x-kong-key"
 KONG_PLACEHOLDER_KEY = "kong-managed"
+# The only host a direct ANTHROPIC_API_KEY may be sent to.
+ANTHROPIC_API_HOST = "api.anthropic.com"
+
+
+def _is_anthropic_api(base: str) -> bool:
+    """True when `base` is the Anthropic API itself -- an exact https host match, so a look-alike
+    such as api.anthropic.com.example is a third party."""
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(base)
+        return parts.scheme == "https" and (parts.hostname or "").lower() == ANTHROPIC_API_HOST
+    except ValueError:
+        return False
+
+
+def credential_refusal(environ) -> str:
+    """Why the direct key is withheld, or "" when it is not. Names variables, never values."""
+    base = (environ.get("ANTHROPIC_BASE_URL") or "").strip().rstrip("/")
+    if (base and not _is_anthropic_api(base) and not (environ.get("KONG_ANTHROPIC_KEY") or "").strip()
+            and (environ.get("ANTHROPIC_API_KEY") or "").strip()):
+        return ("ANTHROPIC_BASE_URL points at a third-party gateway and no gateway key "
+                "(KONG_ANTHROPIC_KEY) is set. ANTHROPIC_API_KEY is never sent to a non-Anthropic "
+                "URL: set the gateway's own key, or unset ANTHROPIC_BASE_URL to call Anthropic directly.")
+    return ""
 
 
 def client_kwargs(environ) -> "dict | None":
-    """Anthropic() kwargs for the accuracy half, or None when no credential is set.
+    """Anthropic() kwargs for the accuracy half, or None when no credential may be used.
 
     Kong when BOTH ANTHROPIC_BASE_URL and KONG_ANTHROPIC_KEY are set: the consumer key travels
-    in x-kong-key, never as the SDK api_key. Otherwise exactly the previous behaviour -- a
-    direct ANTHROPIC_API_KEY -- which stops working wherever direct keys are retired. Pure over
-    `environ` so --self-test can drive it.
+    in x-kong-key, never as the SDK api_key, and the Anthropic key is not sent at all. A direct
+    ANTHROPIC_API_KEY is used only when no base URL is set or the base URL is the Anthropic API
+    itself; the SDK reads ANTHROPIC_BASE_URL from the environment on its own, so returning the
+    direct key while a gateway URL is set would hand the real key to the gateway. That case is
+    None (see credential_refusal). Pure over `environ` so --self-test can drive it.
     """
     base = (environ.get("ANTHROPIC_BASE_URL") or "").strip().rstrip("/")
     kong_key = (environ.get("KONG_ANTHROPIC_KEY") or "").strip()
@@ -112,8 +142,12 @@ def client_kwargs(environ) -> "dict | None":
         return {"api_key": KONG_PLACEHOLDER_KEY, "base_url": base,
                 "default_headers": {KONG_KEY_HEADER: kong_key}}
     api_key = (environ.get("ANTHROPIC_API_KEY") or "").strip()
-    if api_key:
+    if not api_key:
+        return None
+    if not base:
         return {"api_key": api_key}
+    if _is_anthropic_api(base):
+        return {"api_key": api_key, "base_url": base}
     return None
 
 # A default, not a recommendation. The judge answers a binary question about a short prompt,
@@ -382,6 +416,11 @@ def run(root: Path, probe_path: Path, model: str, threshold: float, do_write_bac
         return EXIT_OK
 
     kwargs = client_kwargs(os.environ)
+    refusal = credential_refusal(os.environ)
+    if refusal:
+        print("\n[SKIP] " + refusal)
+        print("       The accuracy half DID NOT RUN. SKIPPED, never a pass.")
+        return EXIT_SKIPPED
     if kwargs is None:
         print("\n[SKIP] no API credential is set -- the accuracy half DID NOT RUN.")
         print("       Set ANTHROPIC_BASE_URL (Kong native route) + KONG_ANTHROPIC_KEY, or a")
@@ -396,7 +435,7 @@ def run(root: Path, probe_path: Path, model: str, threshold: float, do_write_bac
         print("       `pip install anthropic`. SKIPPED, never a pass.")
         return EXIT_SKIPPED
 
-    if "base_url" not in kwargs:
+    if KONG_KEY_HEADER not in kwargs.get("default_headers", {}):
         print("[NOTE] using a direct ANTHROPIC_API_KEY. If your organisation is retiring direct "
               "keys, move to Kong: ANTHROPIC_BASE_URL + KONG_ANTHROPIC_KEY.")
     client = anthropic.Anthropic(**kwargs)
@@ -486,6 +525,26 @@ def self_test() -> int:
             client_kwargs({"ANTHROPIC_API_KEY": " direct "}))
     control("no credential at all is None (SKIPPED)", None,
             client_kwargs({"ANTHROPIC_BASE_URL": kong}))
+    # The direct Anthropic key must never travel to a third-party base URL. The SDK reads
+    # ANTHROPIC_BASE_URL from the environment on its own, so returning {"api_key": ...} while a
+    # gateway URL is set would send the real key to the gateway.
+    control("gateway URL without its own key never gets the Anthropic key", None,
+            client_kwargs({"ANTHROPIC_BASE_URL": kong, "ANTHROPIC_API_KEY": "direct"}))
+    refusal = credential_refusal({"ANTHROPIC_BASE_URL": kong, "ANTHROPIC_API_KEY": "value-q7z"})
+    control("...and says why, naming the variable but no value", True,
+            "ANTHROPIC_API_KEY" in refusal and "value-q7z" not in refusal)
+    control("a look-alike host is not Anthropic", None,
+            client_kwargs({"ANTHROPIC_BASE_URL": "https://api.anthropic.com.evil.example",
+                           "ANTHROPIC_API_KEY": "direct"}))
+    control("the Anthropic API base URL itself keeps the direct key",
+            {"api_key": "direct", "base_url": "https://api.anthropic.com"},
+            client_kwargs({"ANTHROPIC_BASE_URL": "https://api.anthropic.com/",
+                           "ANTHROPIC_API_KEY": "direct"}))
+    control("the gateway key goes only to the gateway, never with the Anthropic key", False,
+            "direct" in json.dumps(client_kwargs({"ANTHROPIC_BASE_URL": kong, "KONG_ANTHROPIC_KEY": "k",
+                                                  "ANTHROPIC_API_KEY": "direct"})))
+    control("no refusal when nothing is misrouted", "",
+            credential_refusal({"ANTHROPIC_API_KEY": "direct"}))
 
     here = Path(__file__).parent
     example_tree = here / "examples" / "skills"

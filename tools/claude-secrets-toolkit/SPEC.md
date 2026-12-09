@@ -167,7 +167,7 @@ so a reader can close it rather than assume it is covered.**
 | R1 | S1–S4 | `tools/claude-compliance-toolkit/findings.py` — the single classifier. The two `PreToolUse` guards are the permitted exception and are held together by `tools/claude-permission-toolkit/check_guard_parity.py` | **Met** |
 | R2 | S1–S4 | `secret-class-controls.json`, asserted by `scan_session.py --self-test` on every run | **Met** |
 | R3 | S1–S4 | `classify()` returns class names only | **Met** |
-| R4 | S3, S4 | `redact_output.py` for tool output; `redact_finding()` for compliance findings | **Met** |
+| R4 | S3, S4 | `redact_output.py` for shell-style tool output (`stdout`/`stderr`); `redact_finding()` for compliance findings. Output of other shapes (file reads, fetched pages, most MCP results) is not redacted at S3 | **Partly met** |
 | R5 | S3, S4 | `redact()` — `assigned-secret` preserves the variable name | **Met** |
 | R6 | S1–S4 | Exit contract 0/1/2 across every gate in this pack; `redact_output.py` fails closed on unparseable input | **Met** |
 | R7 | S1, S2 | `settings.snippet.json` declares the environment by reference and carries no literal | **Met** |
@@ -180,7 +180,7 @@ Surface coverage, which is the question this specification was written to make a
 |---------|---------|---------|
 | S1 command construction | `PreToolUse` guard, two implementations in parity | Yes — `tools/claude-permission-toolkit/` |
 | S2 file read | permission floor, tool rules paired with shell rules | Yes — `tools/claude-permission-toolkit/settings.template.json` |
-| S3 tool output → context | `PostToolUse` redaction hook | Yes — `redact_output.py` |
+| S3 tool output → context | `PostToolUse` redaction hook | Partly — `redact_output.py`, shell-style output only |
 | S4 durable artifacts | artifact scan with an exit contract | Yes — `scan_session.py` |
 
 ## What this specification does not cover

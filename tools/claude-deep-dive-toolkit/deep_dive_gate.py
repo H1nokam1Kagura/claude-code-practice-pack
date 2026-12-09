@@ -423,7 +423,10 @@ def _mark_own_block(payload):
     try:
         STATE.mkdir(parents=True, exist_ok=True)
         _prune_state()
-        rec = {"transcript": _own_transcript(payload), "size": _transcript_size(payload), "at": time.time()}
+        transcript, size = _own_transcript(payload), _transcript_size(payload)
+        if transcript is not None and size < 0:
+            return False   # a named but unreadable transcript cannot anchor a continuation: fail open
+        rec = {"transcript": transcript, "size": size, "at": time.time()}
         path = _own_block_path(payload)
         path.write_text(json.dumps(rec), encoding="utf-8")
         return json.loads(path.read_text(encoding="utf-8")) == rec

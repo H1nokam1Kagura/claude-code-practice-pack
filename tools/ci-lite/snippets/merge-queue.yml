@@ -8,8 +8,11 @@ on:
     - cron: '0 3 * * *'
 
 concurrency:
-  # merge_group gets its own group so a PR push can never cancel a queue run.
-  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && 'queue' || github.ref }}
+  # Keyed by ref, so every merge_group run has a group of its own: each queued batch runs on a
+  # unique gh-readonly-queue/... ref. GitHub keeps only ONE pending run per group and cancels the
+  # older pending one, whatever cancel-in-progress says, so a shared 'queue' key would drop queued
+  # batches. Queue refs never equal a PR ref, so a PR push cannot cancel a queue run either.
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

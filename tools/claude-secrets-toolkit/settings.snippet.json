@@ -40,10 +40,10 @@
     "PostToolUse": [
       {
         "//_1": "S3 -- the output coming back. Rewrites it before the model sees it.",
-        "//_2": "Matcher is deliberately WIDE. The likeliest carriers are Bash and PowerShell, but a",
-        "//_3": "credential arrives just as easily in a file this session Read or a page it fetched,",
-        "//_4": "and a matcher listing only the obvious tools is a screen with a hole in the shape of",
-        "//_5": "whatever you did not think of. This hook is cheap: it exits silently on clean output.",
+        "//_2": "The hook screens only output with stdout/stderr fields (shell commands). A file",
+        "//_3": "this session Read or a page it fetched has neither field and passes UNSCREENED --",
+        "//_4": "S4 is the only control for those. The matcher is wide so that any tool returning",
+        "//_5": "that shape is covered. This hook is cheap: it exits silently on clean output.",
         "matcher": "*",
         "hooks": [
           {

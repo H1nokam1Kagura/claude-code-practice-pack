@@ -14,11 +14,18 @@ WHAT THIS HOOK CAN AND CANNOT DO, stated precisely because the difference decide
 control is worth anything:
 
   * IT CAN rewrite the output before the model processes it. PostToolUse supports
-    hookSpecificOutput.updatedOutput, which REPLACES the {stdout, stderr, exit_code} the model
-    receives. So this is redaction in flight, not a warning after the fact.
-    (Claude Code hooks reference, read 2026-09-25 -- registered in
-    claude-dev-practice/VERIFIED-AGAINST.md, because it is a claim about harness behaviour and
-    those go stale without announcing it.)
+    hookSpecificOutput.updatedToolOutput, which REPLACES the tool's output before it is sent to the
+    model, for built-in tools as well as MCP tools, provided the value keeps the tool's own output
+    shape. (updatedMCPToolOutput is the older field and is honoured for MCP tools only; a field the
+    harness does not recognise is ignored without error, so the name matters.) So this is redaction
+    in flight, not a warning after the fact. (Claude Code hooks reference, read 2026-12-09 --
+    registered in claude-dev-practice/VERIFIED-AGAINST.md, because it is a claim about harness
+    behaviour and those go stale without announcing it.)
+
+  * IT SCREENS ONLY stdout AND stderr. That is the Bash-style output shape. A tool whose output
+    carries neither field -- a file Read, a fetched page, most MCP results -- passes through
+    UNSCREENED, and the hook exits 0 in silence exactly as it does for clean output. Nothing here
+    redacts those surfaces; S4 (scan_session.py) is the only control that sees them.
 
   * IT CANNOT stop the command from having run. The tool already executed; whatever the credential
     reached on the way -- a log file, a shell history, a remote service -- it reached before this
@@ -35,15 +42,16 @@ the reason scan_session.py gives at length: two pattern lists drift, and the cop
 list goes on reporting clean.
 
 FAIL-CLOSED, AND WHAT THAT MEANS FOR A HOOK THAT CANNOT BLOCK. A redactor that cannot run must not
-exit 0 in silence, because exit 0 with no updatedOutput is indistinguishable from "ran, found
+exit 0 in silence, because exit 0 with no updatedToolOutput is indistinguishable from "ran, found
 nothing" -- and that is the one outcome that must never be faked. So every path that could not
 classify exits 2 with the reason on stderr, which Claude Code surfaces to the model as feedback.
 The output still reaches the model in that case -- this hook has no power to prevent it -- but
 nobody is told it was screened when it was not.
 
 EXIT CONTRACT (the harness's, not this pack's -- PostToolUse reads them differently from a gate):
-  0  ran to completion. stdout is the JSON response, which either carries updatedOutput or does
-     not. Silence plus 0 means "screened, nothing found".
+  0  ran to completion. stdout is the JSON response, which either carries updatedToolOutput or
+     does not. Silence plus 0 means "stdout/stderr screened, nothing found" -- or that the output
+     had no stdout/stderr field to screen at all (see above).
   2  the redactor could not do its job. stderr says why and the model is told. NEVER used to mean
      "found something" -- a finding is a successful run that rewrites, and conflating the two
      would make a broken hook look like a busy one.
@@ -74,21 +82,21 @@ SCREENED = ("stdout", "stderr")
 def extract_output(payload):
     """Pull the tool's output object out of a PostToolUse payload.
 
-    Two names are accepted. `tool_output` is what the current hooks reference documents; some
-    payload shapes and a good deal of community material use `tool_response`. Accepting both is
+    Two names are accepted. `tool_response` is what the current hooks reference documents; older
+    material and some payload shapes use `tool_output`. Accepting both is
     not sloppiness -- a hook that silently screens nothing because a field was renamed is exactly
     the fail-open this file exists to avoid, and the alternative to accepting both is a redactor
     that quietly stops working on an upgrade.
 
     Returns (obj, key, error). `obj` is a dict with the screened fields; error explains a miss.
     """
-    for key in ("tool_output", "tool_response"):
+    for key in ("tool_response", "tool_output"):
         if key in payload:
             obj = payload[key]
             if isinstance(obj, dict):
                 return obj, key, ""
-            # A string-shaped response is not a shape this hook knows how to rewrite: updatedOutput
-            # is specified as an object. Say so rather than guess at a wrapper.
+            # A string-shaped response is not a shape this hook knows how to rewrite: a replacement
+            # must keep the tool's output shape, and a wrapper guessed here would not. Say so rather than guess at a wrapper.
             return None, key, (
                 "'%s' is a %s, not an object with stdout/stderr -- this hook cannot rewrite a "
                 "shape it does not recognise, and will not report the output as screened"
@@ -104,7 +112,7 @@ def screen(obj, classify, redact):
     """Redact the screened fields. Returns (updated_or_None, sorted class names found).
 
     Returns None for `updated` when nothing matched, so the caller can stay silent rather than
-    emit an updatedOutput identical to what it was given -- a no-op rewrite on every single tool
+    emit an updatedToolOutput identical to what it was given -- a no-op rewrite on every single tool
     call is noise, and noise is how a control comes to be switched off.
     """
     found = set()
@@ -216,18 +224,27 @@ def self_test():
             sys.stdin = stdin
         return code, out.getvalue(), errbuf.getvalue()
 
+    # The Bash shape the hooks reference documents for tool_response: stdout, stderr, interrupted, isImage.
     payload = json.dumps({
         "hook_event_name": "PostToolUse",
         "tool_name": "Bash",
-        "tool_output": {"stdout": "host=db\nDB_TOKEN=%s\n" % secret, "stderr": "", "exit_code": 0},
+        "tool_response": {"stdout": "host=db\nDB_TOKEN=%s\n" % secret, "stderr": "",
+                          "interrupted": False, "isImage": False},
     })
     code, out, _ = run_main(payload)
     ok("end to end: a dirty payload exits 0 (it ran)", EXIT_OK, code)
     ok("...and emits a hook response", True, bool(out.strip()))
     ok("...and the value is nowhere in it", False, secret in out)
     parsed = json.loads(out) if out.strip() else {}
-    ok("...and it carries updatedOutput", True,
-       "updatedOutput" in parsed.get("hookSpecificOutput", {}))
+    hso = parsed.get("hookSpecificOutput", {})
+    # updatedToolOutput is the field the harness honours for built-in tools. updatedMCPToolOutput is honoured
+    # for MCP tools only, and a field the harness does not know is ignored without error -- so emitting the
+    # wrong name is a redactor that reports success while the model reads the original output.
+    ok("...and it carries updatedToolOutput, the field honoured for built-in tools", True,
+       "updatedToolOutput" in hso)
+    ok("...and no field name the harness ignores", [], sorted(set(hso) - {"hookEventName", "updatedToolOutput"}))
+    ok("...and the replacement keeps the tool's output shape", ["interrupted", "isImage", "stderr", "stdout"],
+       sorted(hso.get("updatedToolOutput", {})))
     ok("...and names the event the harness expects", "PostToolUse",
        parsed.get("hookSpecificOutput", {}).get("hookEventName"))
     ok("...and the systemMessage names the class, not the value", True,
@@ -307,7 +324,7 @@ def main(argv=None):
     response = {
         "hookSpecificOutput": {
             "hookEventName": "PostToolUse",
-            "updatedOutput": updated,
+            "updatedToolOutput": updated,
         },
         "systemMessage": (
             "Credential-shaped values were removed from this tool's output before you saw it "

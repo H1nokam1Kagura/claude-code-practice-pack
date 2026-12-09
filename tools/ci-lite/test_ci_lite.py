@@ -849,5 +849,88 @@ class Sums(unittest.TestCase):
         )
 
 
+class PrePushSnippet(unittest.TestCase):
+    """The shipped pre-push hook must map the exit contract: only 1 blocks a push.
+
+    pre-commit treats ANY nonzero exit as a failed hook, so an entry that runs ci_lite.py bare
+    blocks the push on 3 (tool or config error), which the contract says must never block."""
+
+    def _entry(self):
+        snippet = Path(cl.__file__).resolve().parent / "snippets" / "pre-push-hook.yaml"
+        for line in snippet.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.strip().partition("entry:")
+            if sep and not key:
+                return value.strip()
+        self.fail("no entry: line in snippets/pre-push-hook.yaml")
+
+    def _run_hook(self, code):
+        import shlex
+
+        argv = shlex.split(self._entry())  # pre-commit splits a system hook's entry this way
+        self.assertEqual(argv[0], "python")
+        tmp = Path(tempfile.mkdtemp())
+        stub = tmp / "tools" / "ci-lite" / "ci_lite.py"
+        stub.parent.mkdir(parents=True)
+        stub.write_text(f"import sys\nsys.exit({code})\n", encoding="utf-8")
+        return subprocess.run([sys.executable, *argv[1:]], cwd=tmp, capture_output=True).returncode
+
+    def test_only_a_real_failure_blocks_the_push(self):
+        for code, expected in ((0, 0), (1, 1), (2, 0), (3, 0)):
+            with self.subTest(ci_lite_exit=code):
+                self.assertEqual(self._run_hook(code), expected)
+
+
+class MergeQueueSnippet(unittest.TestCase):
+    """The shipped merge-queue workflow must never let one queue run cancel another.
+
+    GitHub keeps at most ONE pending run per concurrency group and cancels the older pending one
+    when a newer one arrives, whatever cancel-in-progress says. So every merge_group run needs a
+    group of its own: a constant key for all queue runs drops queued batches, and the queue then
+    fails the entries whose required check was cancelled."""
+
+    def _concurrency(self):
+        import re
+
+        snippet = Path(cl.__file__).resolve().parent / "snippets" / "merge-queue.yml"
+        text = snippet.read_text(encoding="utf-8")
+        exprs = {}
+        for key in ("group", "cancel-in-progress"):
+            m = re.search(rf"^  {key}: (.*\$\{{\{{.*)$", text, re.M)
+            self.assertIsNotNone(m, f"no expression-valued concurrency {key} in merge-queue.yml")
+            exprs[key] = m.group(1).strip()
+        return exprs
+
+    def _render(self, value, event, ref):
+        """Substitute every ${{ }} in a workflow value, as the runner does."""
+        import re
+
+        return re.sub(r"\$\{\{(.*?)\}\}", lambda m: str(self._evaluate(m.group(1), event, ref)), value)
+
+    @staticmethod
+    def _evaluate(expr, event, ref):
+        """The subset of the Actions expression language the snippet uses: ==, &&, ||, literals."""
+        py = expr.replace("&&", " and ").replace("||", " or ")
+        env = {"github_workflow": "wf", "github_event_name": event, "github_ref": ref}
+        py = py.replace("github.workflow", "github_workflow").replace(
+            "github.event_name", "github_event_name").replace("github.ref", "github_ref")
+        return eval(py, {"__builtins__": {}}, env)  # noqa: S307 - the expression is our own file
+
+    def test_each_queue_run_has_its_own_group(self):
+        exprs = self._concurrency()
+        a = self._render(exprs["group"], "merge_group", "refs/heads/gh-readonly-queue/main/pr-1-aaa")
+        b = self._render(exprs["group"], "merge_group", "refs/heads/gh-readonly-queue/main/pr-2-bbb")
+        self.assertNotEqual(a, b, "two queued batches share a concurrency group: the older pending one is cancelled")
+
+    def test_a_queue_run_is_never_cancelled_in_progress(self):
+        exprs = self._concurrency()
+        self.assertEqual(self._render(exprs["cancel-in-progress"], "merge_group", "refs/heads/x"), "False")
+
+    def test_a_pr_run_never_shares_a_queue_runs_group(self):
+        exprs = self._concurrency()
+        q = self._render(exprs["group"], "merge_group", "refs/heads/gh-readonly-queue/main/pr-1-aaa")
+        p = self._render(exprs["group"], "pull_request", "refs/pull/1/merge")
+        self.assertNotEqual(q, p)
+
+
 if __name__ == "__main__":
     unittest.main()

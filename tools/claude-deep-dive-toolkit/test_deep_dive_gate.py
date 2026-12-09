@@ -583,6 +583,21 @@ class TestContinuationOwnership(GateCase):
         self.assertTrue(all(not (a and b) for a, b in zip(outs, outs[1:])), outs)
         self.assertIsNone(outs[0])
 
+    def test_named_unreadable_transcript_never_anchors_ownership(self):
+        # A transcript path that is NAMED but cannot be read gives no byte offset to anchor the turn, so it cannot
+        # anchor ownership either. Recording a block on it would make every continuation look foreign and be
+        # blocked again without end; the gate must fail open instead -- no block, and no record left behind.
+        payload = {"session_id": "nu", "agent_id": "a1",
+                   "agent_transcript_path": str(self.tmp / "not-created.jsonl"),
+                   "last_assistant_message": "ESCALATE: should I proceed?"}
+        for active in (False, True, True):
+            with self.subTest(stop_hook_active=active):
+                self.assertIsNone(gate.endrun({**payload, "stop_hook_active": active}))
+                self.assertFalse(gate._own_block_path(payload).exists())
+        # Control: the same message with a readable transcript still blocks.
+        readable = {**payload, "agent_transcript_path": self.write_t("ESCALATE: should I proceed?")}
+        self.assertTrue(gate.endrun(readable))
+
     def test_time_anchored_record_expires(self):
         payload = {"session_id": "nx", "last_assistant_message": "Do you want me to proceed?"}
         self.assertTrue(gate.endrun(payload))
