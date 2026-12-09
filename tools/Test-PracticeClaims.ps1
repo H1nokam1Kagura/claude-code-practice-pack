@@ -323,7 +323,7 @@ function Get-RelPath {
     #   * root LONGER than the path  -> Substring throws, and the gate's own -SelfTest died on it.
     #     This is what a long checkout path produces.
     #   * root SHORTER but the path not under it -> NO error, and a plausible-looking wrong answer.
-    #     Measured: FullName 'C:/Temp/selftest-abc/dirty/x.ps1' against Root 'D:/a/ggo/ggo' returned
+    #     Measured: FullName 'C:/Temp/selftest-abc/dirty/x.ps1' against Root 'D:/a/app/app' returned
     #     'test-abc/dirty/x.ps1' -- a path that names no file, in a finding that reads as precise.
     #     This is the case a SHORT checkout path produces, which is why the hosted runner has been
     #     reporting self-test findings against sliced paths and passing.
@@ -1791,7 +1791,7 @@ function Invoke-SelfTest {
         # The regression that mattered: NOT under the root, root SHORTER. It must not invent a path.
         $outside = 'C:/Temp/selftest-abc/dirty/x.ps1'
         $sliced = 'test-abc/dirty/x.ps1'
-        $got = Get-RelPath -FullName $outside -Root 'D:/a/ggo/ggo'
+        $got = Get-RelPath -FullName $outside -Root 'D:/a/app/app'
         if (-not (Assert-Case 'Get-RelPath: a path outside the root is NOT sliced into a fiction' 'False' "$($got -eq $sliced)")) { $failures++ }
         if (-not (Assert-Case '...it is returned whole, so the finding names a real file' 'True' "$($got -like '*Temp/selftest-abc/dirty/x.ps1')")) { $failures++ }
         # ...and root LONGER than the path, which used to throw and take the self-test with it.

@@ -119,29 +119,29 @@
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Build every profile (strict)",
-      "command": "Build-InvestorProject.ps1 -All -Force -Strict",
+      "command": "Build-*.ps1 -All -Force -Strict",
       "reason": "Renders every profile with -Strict, which turns an unresolved token from a warning into a build failure. It runs inside the release-bundle tree -- the step sets its own working directory -- and that tree is not in the share pack, so a recipient has no profiles to build and no builder to build them with. Hosted-only for scope, not for cost."
     },
     {
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Plugin parity",
-      "command": "*/po-scoring-marketplace/tools/Check-PluginParity.ps1",
+      "command": "*/tools/Check-PluginParity.ps1",
       "reason": "Compares a flat bundle against the marketplace plugin derived from it, baselined so that known editorial divergence stays silent and only NEW drift fails. Both sides of that comparison live in the release-bundle tree, which the share pack does not carry, so there is nothing for a portable copy of this step to read."
     },
     {
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Plugin is generated, not hand-edited",
-      "command": "*/po-scoring-marketplace/tools/Derive-Plugin.ps1 -Check",
+      "command": "*/tools/Derive-Plugin.ps1 -Check",
       "reason": "Regenerates the plugin from the bundle and requires no diff. The parity step above does not cover this: it strips frontmatter before diffing, so a hand-edited file can pass at residual zero while differing from what the generator produces -- which is how three identifiers diverged unnoticed before the generator existed. Same scope answer as everything else in this job: the tree it regenerates is not shipped."
     },
     {
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Desktop scoring library is generated, not hand-edited",
-      "command": "*/investor-project-builder/Derive-DesktopScoring.ps1 -Check",
-      "reason": "Regenerates the Claude Desktop scoring library (investor-project-builder/library-scoring) from the scoring-suite bundle and requires no diff; it fell four releases behind while hand-maintained (fixed by #242). Same scope answer as the plugin generator above: both the bundle and the library live in the release tree, which the share pack does not carry, so a portable copy of this step has nothing to read."
+      "command": "*/Derive-DesktopScoring.ps1 -Check",
+      "reason": "Regenerates the Claude Desktop scoring library from the scoring-suite bundle and requires no diff; it fell four releases behind while hand-maintained. Same scope answer as the plugin generator above: both the bundle and the library live in the release tree, which the share pack does not carry, so a portable copy of this step has nothing to read."
     },
     {
       "kind": "ci-only",
@@ -330,7 +330,7 @@
       "workflow": "ci",
       "label": "Engineering-floor audit harness behaves as documented",
       "command": "python skills/engineering-floor-audit/tests/test_harness.py",
-      "reason": "The suite lives under skills/, which is not in the share pack, and deliberately so: the skill's environment profile records which controls are switched off in this organisation's tenancy, so it is internal by content, not by accident of layout. A mirrored portable step would find no such directory in a recipient's tree and fail on every run."
+      "reason": "The suite lives under skills/, which is not in the share pack, and deliberately so: the skill is internal by content, not by accident of layout. A mirrored portable step would find no such directory in a recipient's tree and fail on every run."
     },
     {
       "kind": "ci-only",

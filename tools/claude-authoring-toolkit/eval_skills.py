@@ -55,8 +55,8 @@ EXIT CONTRACT
     run with no key still exits 2.
 
 CREDENTIALS -- A KONG GATEWAY, OR A DIRECT KEY WHILE ONE STILL WORKS
-    Where direct Anthropic platform keys are being retired in favour of a Kong AI Gateway
-    (in the originating organisation the cutoff is effectively 2026-12-18), prefer Kong:
+    Where direct Anthropic platform keys are being retired in favour of a Kong AI Gateway,
+    prefer Kong:
         ANTHROPIC_BASE_URL=https://<your-kong-gateway>/v2/anthropic   (native Anthropic route)
         KONG_ANTHROPIC_KEY=<your Kong consumer key>
     The Kong key is sent in the `x-kong-key` header; the SDK api_key is a placeholder. Send
