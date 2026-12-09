@@ -27,11 +27,13 @@
       "of shipped scripts at six; it was nine, and a gate built from that list would have left three",
       "files unanalysed while reporting a clean run. Directories are recursed for *.ps1.",
       "install.ps1 is named individually because it sits at the repository root, outside the pack",
-      "boundary, and a recipient still runs it."
+      "boundary, and a recipient still runs it. install-skills.ps1 is named for the same reason: it",
+      "is the install route for skills/ now that there is no plugin route."
     ],
     "roots": [
       "tools",
-      "install.ps1"
+      "install.ps1",
+      "install-skills.ps1"
     ],
     "exclude_dirs": "[\\\\/](__pycache__|node_modules|\\.git)[\\\\/]"
   },
@@ -55,8 +57,14 @@
     {
       "file": "tools/claude-worktree-toolkit/wt.ps1",
       "rule": "PSUseApprovedVerbs",
-      "count": 17,
-      "reason": "Reap- and Commit- are the verbs the user TYPES (rwt, cwt); renaming them is a breaking change for a human, not a refactor. The 14 _Wt- helpers parse as a verb '_Wt' only because the prefix contains a hyphen -- they are private and are not commands. Pay down only if the aliases move."
+      "count": 18,
+      "reason": "Reap- and Commit- are the verbs the user TYPES (rwt, cwt); renaming them is a breaking change for a human, not a refactor. The 16 _Wt- helpers (was 15 before _Wt-NextFromPool) parse as a verb '_Wt' only because the prefix contains a hyphen -- they are private and are not commands. Pay down only if the aliases move."
+    },
+    {
+      "file": "tools/claude-worktree-toolkit/wt.ps1",
+      "rule": "PSAvoidUsingEmptyCatchBlock",
+      "count": 1,
+      "reason": "_Wt-NextFromPool's shuffle-bag state-file write is decoration for the name generator -- a failed write must never block cutting a worktree, so the catch has nothing to do beyond swallow it. A corrupt/missing read two lines above already degrades to a fresh shuffled cycle; this is the mirror case for the write."
     },
     {
       "file": "tools/claude-worktree-toolkit/wt.ps1",

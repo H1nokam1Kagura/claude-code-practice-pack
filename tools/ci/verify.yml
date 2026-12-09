@@ -132,6 +132,10 @@ jobs:
         shell: pwsh
         run: python tools/claude-compliance-toolkit/test_findings.py
 
+      - name: ci-lite maps, budgets and reports as documented
+        shell: pwsh
+        run: python tools/ci-lite/test_ci_lite.py
+
       - name: Policy-freshness gate behaves as documented
         shell: pwsh
         run: python tools/claude-compliance-toolkit/test_freshness.py
@@ -155,9 +159,78 @@ jobs:
           python tools/claude-permission-toolkit/check_interpreter_parity.py
           --harness skills/build-compliance/scripts/checks/harness.py
 
+      # CREDENTIAL CONTAINMENT, surfaces S3 and S4. Both are self-tests rather than live runs, and
+      # that is the honest shape for them: the hook's subject is a payload the harness supplies and
+      # the scanner's subject is a machine's own session artifacts, so neither has anything to act
+      # on inside CI. What CI can assert is that they FAIL when they should -- including that the
+      # class controls still pass, which is the check that keeps a pattern which has stopped
+      # matching from reading as a clean scan.
+      - name: Output redactor fails closed (negative controls)
+        shell: pwsh
+        run: python tools/claude-secrets-toolkit/redact_output.py --self-test
+
+      - name: Session scanner can fail, and its class controls hold (negative controls)
+        shell: pwsh
+        run: python tools/claude-secrets-toolkit/scan_session.py --self-test
+
+      - name: Deep-dive gate denies unclassified questions, passes classified ones, and fails open
+        shell: pwsh
+        run: python tools/claude-deep-dive-toolkit/test_deep_dive_gate.py
+
+      - name: The deep-dive skill satisfies the shipped contract
+        shell: pwsh
+        run: python tools/claude-authoring-toolkit/lint_skills.py tools/claude-deep-dive-toolkit/skills
+
+      - name: The deep-dive skill is fully probed
+        shell: pwsh
+        run: >-
+          python tools/claude-authoring-toolkit/eval_skills.py --coverage-only
+          tools/claude-deep-dive-toolkit/skills
+          --probes tools/claude-deep-dive-toolkit/probes.json
+
       - name: Memory index rebuild never modifies a file it does not own
         shell: pwsh
         run: python tools/claude-memory-toolkit/tests/safety_test.py
+
+      - name: Memory recall self-test (ranking, silence, quiet roots)
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/memory_recall.py --selftest
+
+      - name: Memory recall injects a memory once per session and never edits the store
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/tests/test_memory_recall_once_per_session.py
+
+      - name: Memory clean-up candidates are found, read-only, and leave once dispositioned
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/tests/test_memory_candidates.py
+
+      - name: Memory size lint warns on long bodies and descriptions only
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/tests/test_memory_size_lint.py
+
+      - name: Memory store resolution, budget check and supersede nudge
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/tests/test_memory_hygiene.py
+
+      - name: Pinned-only memory hub routes every memory, refuses safely, and leaves the default unchanged
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/tests/test_rebuild_memory_index_pinned.py
+
+      - name: Scheduled memory maintenance reports failures accurately
+        shell: pwsh
+        run: python tools/claude-memory-toolkit/tests/test_memory_maintenance.py
+
+      - name: Compaction snapshot and re-anchor, with and without the read gate
+        shell: pwsh
+        run: python tools/claude-compaction-toolkit/tests/test_compaction_reanchor.py
+
+      - name: Read gate arms, clears on full reads, and fails open
+        shell: pwsh
+        run: python tools/claude-compaction-toolkit/tests/test_readgate.py
+
+      - name: Read gate suite catches every deliberate defect
+        shell: pwsh
+        run: python tools/claude-compaction-toolkit/tests/test_readgate_mutants.py
 
       - name: Pointer-file check can fail (negative controls)
         shell: pwsh
@@ -245,3 +318,40 @@ jobs:
           python tools/claude-authoring-toolkit/eval_skills.py --coverage-only
           tools/claude-authoring-toolkit/examples/skills
           --probes tools/claude-authoring-toolkit/probes.example.json
+
+      # The eval toolkit. Every step below is offline and runs on the FAKE backend: the live halves
+      # need a model key or the claude CLI, and a live verdict is a distribution, not a property --
+      # the same reason the wording and compliance runners gate only their arithmetic. What IS
+      # gated is where the defects lived: the judge's verdict parsing, the harness exit contract,
+      # the harness-to-adapter seam, probe confinement, and the vendored files' bytes.
+      - name: Eval backends and agent loop behave as documented (offline, fake backend)
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/test_backends.py
+
+      - name: Routing harness scoring, exit contract and probe confinement (offline controls)
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/triggering/trigger_harness.py --self-test
+
+      - name: Behaviour harness exit status is a verdict (offline controls)
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/behaviour/behaviour_harness.py --self-test
+
+      - name: Shipped behaviour case agrees with its human gold answer
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/behaviour/calibrate_gold.py --case tools/claude-eval-toolkit/behaviour/cases/incident_triage.json
+
+      - name: Case compiler admission gates and strict judge verdicts (offline controls)
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/case-compiler/test_case_compiler.py
+
+      - name: Eval records, comparison, calibration and pilot grading (offline controls)
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/records/test_records.py
+
+      - name: Vendored Skill2Env drift check can fail (negative control)
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/skill2env_vendor/check_vendor.py --self-test
+
+      - name: Vendored Skill2Env files match their pinned upstream bytes
+        shell: pwsh
+        run: python tools/claude-eval-toolkit/skill2env_vendor/check_vendor.py

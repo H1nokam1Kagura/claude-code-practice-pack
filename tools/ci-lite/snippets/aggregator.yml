@@ -1,0 +1,20 @@
+# A required check must ALWAYS report, or the PR can never merge. Require this job's name, not
+# the shards' names: shards may be skipped by design (draft, or "runs in the merge queue").
+jobs:
+  tests-gate:
+    name: tests            # the name the branch ruleset requires
+    if: always()
+    needs: [shard]         # every job whose verdict this stands for
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verdict
+        env:
+          RESULT: ${{ needs.shard.result }}
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          # skipped is acceptable ONLY for a stated reason; failed or cancelled never is.
+          if [ "$RESULT" = "success" ]; then echo "shards passed" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if [ "$RESULT" = "skipped" ] && [ "$DRAFT" = "true" ]; then
+            echo "skipped: draft PR; the full suite runs when it is marked ready" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          echo "shards result: $RESULT" >> "$GITHUB_STEP_SUMMARY"; exit 1

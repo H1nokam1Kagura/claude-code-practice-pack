@@ -1,0 +1,41 @@
+{
+  "//": "Optional recall, supersede-nudge and budget-check hooks. Merge into your settings.json beside the",
+  "//_1": "rebuild hook. `python install.py --print-only` prints this block with real paths for your machine.",
+  "//_2": "Every hook here is fail-open and exits 0; none blocks a prompt, a write or a session start.",
+  "//_2b": "The supersede hook has no `if` filter on purpose: it ignores files outside a memory store itself.",
+  "//_3": "Set CLAUDE_MEMORY_DIR (in the settings `env` block) only if your store is not the one derived",
+  "//_4": "from the project; see memory_paths.py for the precedence.",
+
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/memory_recall.py", "timeout": 20 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/memory_supersede_check.py", "timeout": 10 }
+        ]
+      },
+      {
+        "matcher": "Edit",
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/memory_supersede_check.py", "timeout": 10 }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/check_memory_hygiene.py", "timeout": 10 }
+        ]
+      }
+    ]
+  },
+
+  "//windows_note": "On Windows use a full python.exe path with forward slashes and add \"shell\": \"powershell\" with & before the quoted exe."
+}

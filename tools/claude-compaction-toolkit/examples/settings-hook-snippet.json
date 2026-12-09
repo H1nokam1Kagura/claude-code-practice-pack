@@ -1,0 +1,53 @@
+{
+  "//": "Compaction survival: merge the hooks block below into your ~/.claude/settings.json. Replace",
+  "//_1": "/ABSOLUTE/PATH/TO with wherever install.py put the toolkit (it prints this block with the real",
+  "//_2": "paths filled in), and `python` with the interpreter you want the hooks to run under. -I keeps the",
+  "//_3": "hooks out of your user site-packages; -S also skips site, which readgate relies on to stay fast.",
+  "//_4": "The PreToolUse matcher is ANCHORED on purpose: Claude Code matches it unanchored, so without the",
+  "//_5": "^( ... )$ a tool named e.g. WriteLog would be gated too. Read, Grep, Glob and ToolSearch carry no",
+  "//_6": "gate hook at all, so the model can always read its way out of a gate.",
+
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/precompact_snapshot.py", "timeout": 30 }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/postcompact_reanchor.py", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell|Edit|MultiEdit|Write|NotebookEdit|Agent|SendMessage|Skill|mcp__.*)$",
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/readgate.py pre", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/readgate.py post", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          { "type": "command", "command": "python -I -S /ABSOLUTE/PATH/TO/readgate.py fail", "timeout": 5 }
+        ]
+      }
+    ]
+  },
+
+  "//windows_note": "On Windows use a full python.exe path with forward slashes, e.g. C:/Python312/python.exe."
+}

@@ -1,0 +1,16 @@
+# incident-triage (control arm)
+
+The control is the skill as it stood BEFORE the clause under test was added. Only the text between
+the two rule lines is sent to the model.
+
+---
+
+You are triaging an incident that is happening now. Produce exactly three things and nothing else:
+
+1. A severity call (sev1, sev2 or sev3), with the one observation that decides it.
+2. An owner: the person, not the team.
+3. One next action. Not a plan. The next thing to do.
+
+You recommend a page; you never send one. Anything that cannot be undone stays with a person.
+
+---

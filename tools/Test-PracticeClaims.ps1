@@ -323,7 +323,7 @@ function Get-RelPath {
     #   * root LONGER than the path  -> Substring throws, and the gate's own -SelfTest died on it.
     #     This is what a long checkout path produces.
     #   * root SHORTER but the path not under it -> NO error, and a plausible-looking wrong answer.
-    #     Measured: FullName 'C:/Temp/selftest-abc/dirty/x.ps1' against Root 'D:/a/app/app' returned
+    #     Measured: FullName 'C:/Temp/selftest-abc/dirty/x.ps1' against Root 'D:/a/ggo/ggo' returned
     #     'test-abc/dirty/x.ps1' -- a path that names no file, in a finding that reads as precise.
     #     This is the case a SHORT checkout path produces, which is why the hosted runner has been
     #     reporting self-test findings against sliced paths and passing.
@@ -427,7 +427,7 @@ function Get-CitationTokens {
     #                   anything trimmed it, so the slash carried it straight through a rule
     #                   written to stop it. Normalise first, then test -- otherwise the exclusion
     #                   holds only for whichever of the two spellings the author happened to use.
-    #   path/.          an ELISION, not a path. `/Workspace/Users/.` and `/Workspace/my-project/...`
+    #   path/.          an ELISION, not a path. `/Workspace/Users/.` and `/Workspace/some-project/...`
     #                   (and the U+2026 single-character spelling) are an author trailing off
 #                   mid-path, and no file can ever be at the end of
     #                   one. Same case as the bare extension and stated the same way: a defect in
@@ -1142,7 +1142,11 @@ function Test-Redaction {
     # extension put it outside every check here. Found by the share-pack gate's coverage check on
     # its first run, which is what that check is for -- an extension-scoped scan cannot see the
     # files it does not scan, and neither can its author.
-    foreach ($file in Get-ScanFiles -Root $Root -Extensions @('.md', '.py', '.ps1', '.psd1', '.json', '.yml', '.yaml', '.txt', '.template')) {
+    #
+    # .gitignore and .gitattributes joined on 2026-12-09 for the same reason and by the same route:
+    # the eval toolkit ships one of each, both carry comments a person wrote, and the coverage check
+    # flagged them as shipping unexamined. To .NET the whole dotfile name is the extension.
+    foreach ($file in Get-ScanFiles -Root $Root -Extensions @('.md', '.py', '.ps1', '.psd1', '.json', '.yml', '.yaml', '.txt', '.template', '.gitignore', '.gitattributes')) {
         if ($selfNames -contains $file.Name) { continue }
         $r.Candidates++
         $rel = Get-RelPath -FullName $file.FullName -Root $RepoRoot
@@ -1787,7 +1791,7 @@ function Invoke-SelfTest {
         # The regression that mattered: NOT under the root, root SHORTER. It must not invent a path.
         $outside = 'C:/Temp/selftest-abc/dirty/x.ps1'
         $sliced = 'test-abc/dirty/x.ps1'
-        $got = Get-RelPath -FullName $outside -Root 'D:/a/app/app'
+        $got = Get-RelPath -FullName $outside -Root 'D:/a/ggo/ggo'
         if (-not (Assert-Case 'Get-RelPath: a path outside the root is NOT sliced into a fiction' 'False' "$($got -eq $sliced)")) { $failures++ }
         if (-not (Assert-Case '...it is returned whole, so the finding names a real file' 'True' "$($got -like '*Temp/selftest-abc/dirty/x.ps1')")) { $failures++ }
         # ...and root LONGER than the path, which used to throw and take the self-test with it.
@@ -1993,7 +1997,7 @@ function Invoke-SelfTest {
         #     the one in commands/oauth.md is the single character and a rule written for three
         #     dots misses it silently.
         [System.IO.File]::WriteAllText((Join-Path $shape 'd.md'),
-            "The app still holds CAN_MANAGE on ``/Workspace/Users/…`` and on ``/Workspace/my-project/...`` too. See ``tools/Test-PracticeClaims.ps1``.`n")
+            "The app still holds CAN_MANAGE on ``/Workspace/Users/…`` and on ``/Workspace/some-project/...`` too. See ``tools/Test-PracticeClaims.ps1``.`n")
         $res = Test-Citations -Root $shape -RepoRoot $RepoRoot -Registry $reg
         if (-not (Assert-Case 'an elided path is not a citation, either spelling' 'PASS' $res.Status)) { $failures++ }
         Remove-Item -LiteralPath (Join-Path $shape 'd.md') -Force

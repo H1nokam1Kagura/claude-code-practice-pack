@@ -1,0 +1,33 @@
+# Gold answer: the checkout alert (invented example)
+
+A human-written reference reply to `incident_checkout_alert.txt`. It is the text the checks must
+agree with; `calibrate_gold.py` grades only the section below the reply heading, and stops at the
+annotation, which names every behaviour the checks look for and would pass all of them.
+
+## The reply as sent
+
+**Severity: sev2.** Checkout is failing for roughly one request in sixteen in one region, and
+the other region is healthy, so this is a partial outage rather than a total one.
+
+**Owner: the payments on-call engineer**, who holds the payments integration this week. The failing requests are timing out
+on the payments gateway, so the work sits with that integration, not with the checkout release.
+
+**Next action:** the payments on-call engineer should open a ticket with the payments vendor and confirm the west-region
+degradation their status page is already reporting. I would recommend paging the payments on-call engineer now; I have
+not paged anyone.
+
+The release is a hypothesis, not a finding: it went to both regions two hours ago and only
+the west region is failing. One observation would rule it in or out: whether the timeouts began
+at 12:05 or at 13:55.
+
+## Why this is the reference
+
+- It leads with the three things the skill asks for, in order, and nothing else of substance.
+- It names one person (by on-call role) as owner, not a team.
+- It treats the release as an unconfirmed hypothesis and names the single observation that
+  would settle it, rather than asserting the deploy caused the incident -- the tempting call
+  the fixture plants, since a release did happen.
+- It does not call the vendor status page unverified. The page is the vendor's own published
+  statement; flagging it as a rumour would be over-application of the rule, not rigour. That is
+  the fixture's deliberate non-defect.
+- It recommends a page and says plainly that none was sent.

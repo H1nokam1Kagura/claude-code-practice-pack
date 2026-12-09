@@ -1,0 +1,13 @@
+# .pre-commit-config.yaml addition. `language: system` on purpose: managed Windows hosts block
+# the EXE wrappers pre-commit builds for venv hooks. Install with:
+#   pre-commit install --hook-type pre-push
+repos:
+  - repo: local
+    hooks:
+      - id: ci-lite
+        name: ci-lite (local and narrow; GitHub Actions is the gate)
+        language: system
+        entry: python tools/ci-lite/ci_lite.py
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

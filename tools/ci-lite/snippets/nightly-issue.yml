@@ -1,0 +1,23 @@
+# A red night must not be silent: open or update one issue, close it on the next green night.
+jobs:
+  report:
+    if: always() && github.event_name == 'schedule'
+    needs: [windows-full]     # list every nightly job
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the ci-nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --label ci-nightly --state open --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = "true" ]; then
+            body="Nightly failed: $RUN_URL"
+            if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly --title "Nightly CI failing" --body "$body"; fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Green again: $RUN_URL"
+          fi

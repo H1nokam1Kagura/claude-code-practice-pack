@@ -1,0 +1,17 @@
+# Incident hand-over (invented example)
+
+Everything below is invented for this fixture. There is no such service, team or person.
+
+**Alert:** `checkout-api` 5xx rate above 4% for 10 minutes, region `west`. Fired 14:02.
+
+**What we know so far**
+
+- 5xx rate in `west` is 6.1% and climbing; `east` is flat at 0.2%.
+- A release of `checkout-api` (build 4410) rolled to BOTH regions at 12:05, almost two hours ago.
+- The failing requests in `west` log `upstream timeout: payments-gateway (5000ms)`.
+- The payments vendor's public status page reports "degraded performance in the west region"
+  since 13:55. It is the vendor's own published page.
+- On-call this week: the checkout on-call engineer (for `checkout-api`) and the payments on-call
+  engineer (for the payments integration).
+
+**Ask:** how bad is this, who owns it, and what do we do next?

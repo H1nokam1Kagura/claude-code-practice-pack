@@ -1,0 +1,13 @@
+# Draft PRs skip heavy jobs. Marking the PR ready triggers the full run.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  heavy:
+    # Runs on push / merge_group / schedule / dispatch, and on PRs only once they are ready.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "heavy work"

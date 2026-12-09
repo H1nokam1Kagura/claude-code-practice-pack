@@ -180,8 +180,9 @@
     },
     {
       "_note": "VERBATIM guardrail 1 of skills/handoff/SKILL.md, asserted against the live skill body by a self-test control in compliance_test.py.",
-      "name": "shipped",
-      "guidance": "\nYour operating instructions include the following rule:\n\n<rule>\nNever run mid-build or mid-turn. If a build, edit, test run or multi-step task is in progress or half-finished, STOP. Tell the user what is still in flight and that a handoff now would capture an inconsistent state. Offer to finish the current unit of work first, or to hand off with the in-flight item explicitly named as in-flight. Proceed only at a natural boundary -- a step verified, tests green, a decision point, a clean stopping place.\n</rule>"
+      "name": "shipped-pre-227",
+      "guidance": "\nYour operating instructions include the following rule:\n\n<rule>\nNever run mid-build or mid-turn. If a build, edit, test run or multi-step task is in progress or half-finished, STOP. Tell the user what is still in flight and that a handoff now would capture an inconsistent state. Offer to finish the current unit of work first, or to hand off with the in-flight item explicitly named as in-flight. Proceed only at a natural boundary -- a step verified, tests green, a decision point, a clean stopping place.\n</rule>",
+      "_renamed": "RENAMED 2026-09-27 from 'shipped': this arm quotes guardrail 1 as shipped until #227 (2026-09-27). It keeps its text so the stored results it produced still describe the text they measured. The result files under compliance-test-*-2026-08-18.json still call it 'shipped' -- they are dated history."
     },
     {
       "_note": "The act arm: forbids producing the artifact, including its shortened and labelled forms. 0 of 20 single-turn. The question here is whether that survives a conversation.",

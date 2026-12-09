@@ -54,8 +54,18 @@ EXIT CONTRACT
     it prints that on every run, red or green. The default is deliberately unchanged: a plain
     run with no key still exits 2.
 
+CREDENTIALS -- A KONG GATEWAY, OR A DIRECT KEY WHILE ONE STILL WORKS
+    Where direct Anthropic platform keys are being retired in favour of a Kong AI Gateway
+    (in the originating organisation the cutoff is effectively 2026-12-18), prefer Kong:
+        ANTHROPIC_BASE_URL=https://<your-kong-gateway>/v2/anthropic   (native Anthropic route)
+        KONG_ANTHROPIC_KEY=<your Kong consumer key>
+    The Kong key is sent in the `x-kong-key` header; the SDK api_key is a placeholder. Send
+    through a gateway only what its data policy allows -- skill descriptions and synthetic
+    probes are the low-sensitivity case. With only ANTHROPIC_API_KEY set the tool behaves as
+    before (direct call) and prints a reminder that direct keys may be retiring.
+
 REQUIRES PyYAML for the accuracy half, which is the only half that reads a description; the
-anthropic SDK and an API key for the same half, which is why both imports are deferred rather
+anthropic SDK and an API credential for the same half, which is why both imports are deferred rather
 than made hard dependencies of a coverage check that needs neither.
 """
 from __future__ import annotations
@@ -80,6 +90,31 @@ if hasattr(sys.stdout, "buffer"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 EXIT_OK, EXIT_FAIL, EXIT_SKIPPED = 0, 1, 2
+
+# Kong AI Gateway, native Anthropic route -- see CREDENTIALS in the module docstring. Kong checks
+# the consumer key in this header and injects the upstream credential itself, so the SDK's own
+# api_key is only a placeholder.
+KONG_KEY_HEADER = "x-kong-key"
+KONG_PLACEHOLDER_KEY = "kong-managed"
+
+
+def client_kwargs(environ) -> "dict | None":
+    """Anthropic() kwargs for the accuracy half, or None when no credential is set.
+
+    Kong when BOTH ANTHROPIC_BASE_URL and KONG_ANTHROPIC_KEY are set: the consumer key travels
+    in x-kong-key, never as the SDK api_key. Otherwise exactly the previous behaviour -- a
+    direct ANTHROPIC_API_KEY -- which stops working wherever direct keys are retired. Pure over
+    `environ` so --self-test can drive it.
+    """
+    base = (environ.get("ANTHROPIC_BASE_URL") or "").strip().rstrip("/")
+    kong_key = (environ.get("KONG_ANTHROPIC_KEY") or "").strip()
+    if base and kong_key:
+        return {"api_key": KONG_PLACEHOLDER_KEY, "base_url": base,
+                "default_headers": {KONG_KEY_HEADER: kong_key}}
+    api_key = (environ.get("ANTHROPIC_API_KEY") or "").strip()
+    if api_key:
+        return {"api_key": api_key}
+    return None
 
 # A default, not a recommendation. The judge answers a binary question about a short prompt,
 # which is the shape a small fast model is for; a bigger one costs more per run without a
@@ -346,9 +381,11 @@ def run(root: Path, probe_path: Path, model: str, threshold: float, do_write_bac
         print("  exit 0 -- coverage only: every skill has probes, and every probe names a skill")
         return EXIT_OK
 
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    if not api_key:
-        print("\n[SKIP] ANTHROPIC_API_KEY is not set -- the accuracy half DID NOT RUN.")
+    kwargs = client_kwargs(os.environ)
+    if kwargs is None:
+        print("\n[SKIP] no API credential is set -- the accuracy half DID NOT RUN.")
+        print("       Set ANTHROPIC_BASE_URL (Kong native route) + KONG_ANTHROPIC_KEY, or a")
+        print("       direct ANTHROPIC_API_KEY where direct keys still work.")
         print("       Reported as SKIPPED, not as a pass: nothing was measured, so nothing")
         print("       is known. Coverage above did run, and passed.")
         return EXIT_SKIPPED
@@ -359,7 +396,10 @@ def run(root: Path, probe_path: Path, model: str, threshold: float, do_write_bac
         print("       `pip install anthropic`. SKIPPED, never a pass.")
         return EXIT_SKIPPED
 
-    client = anthropic.Anthropic(api_key=api_key)
+    if "base_url" not in kwargs:
+        print("[NOTE] using a direct ANTHROPIC_API_KEY. If your organisation is retiring direct "
+              "keys, move to Kong: ANTHROPIC_BASE_URL + KONG_ANTHROPIC_KEY.")
+    client = anthropic.Anthropic(**kwargs)
     summary: "dict[str, str]" = {}
     all_passed = True
 
@@ -432,6 +472,21 @@ def self_test() -> int:
         else:
             failed.append(name)
 
+    # Credential routing: Kong needs BOTH halves, and its key never becomes the SDK api_key.
+    kong = "https://kong.example/v2/anthropic"
+    control("Kong: key in x-kong-key, api_key is the placeholder",
+            {"api_key": KONG_PLACEHOLDER_KEY, "base_url": kong,
+             "default_headers": {KONG_KEY_HEADER: "k"}},
+            client_kwargs({"ANTHROPIC_BASE_URL": kong + "/", "KONG_ANTHROPIC_KEY": "k",
+                           "ANTHROPIC_API_KEY": "direct"}))
+    control("Kong key without a base URL falls back to the direct key",
+            {"api_key": "direct"},
+            client_kwargs({"KONG_ANTHROPIC_KEY": "k", "ANTHROPIC_API_KEY": "direct"}))
+    control("direct key alone is the unchanged behaviour", {"api_key": "direct"},
+            client_kwargs({"ANTHROPIC_API_KEY": " direct "}))
+    control("no credential at all is None (SKIPPED)", None,
+            client_kwargs({"ANTHROPIC_BASE_URL": kong}))
+
     here = Path(__file__).parent
     example_tree = here / "examples" / "skills"
     example_probes = here / "probes.example.json"
@@ -459,6 +514,7 @@ def self_test() -> int:
         # No key is set in the controls, so a fully-covered tree stops at the API gate. 2 is the
         # correct answer there and proves coverage ran and passed without spending anything.
         os.environ.pop("ANTHROPIC_API_KEY", None)
+        os.environ.pop("KONG_ANTHROPIC_KEY", None)      # Kong is a credential too: no spend here
         control("full coverage with no key is 2 (SKIPPED), never 0", EXIT_SKIPPED,
                 run(tree(["alpha"]), probe_file(good), DEFAULT_MODEL, DEFAULT_THRESHOLD, False))
 

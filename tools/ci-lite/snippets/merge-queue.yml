@@ -1,0 +1,21 @@
+# Expensive / Windows jobs run once per merge-queue BATCH, on main and nightly, not per push.
+# Needs a ruleset on the default branch with "Require merge queue" (repo admin; not code).
+on:
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * *'
+
+concurrency:
+  # merge_group gets its own group so a PR push can never cancel a queue run.
+  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && 'queue' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows-full:
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest   # billed at 2x
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "full Windows suite"

@@ -1,0 +1,5 @@
+# Vendored upstream files are held BYTE-EXACT to the pinned commit by check_vendor.py (sha256 in
+# UPSTREAM.json). With core.autocrlf=true -- the Windows default on this host -- checkout would
+# rewrite them to CRLF and the drift check would fail on a clean clone with nothing wrong. -text
+# stops git touching line endings for these files in any direction.
+upstream/** -text

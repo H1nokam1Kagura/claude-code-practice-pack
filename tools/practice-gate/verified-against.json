@@ -65,6 +65,7 @@
     "defaultMode",
     "bypassPermissions",
     "PreToolUse",
+    "PostToolUse",
     "(?-i)statusLine",
     "NotebookEdit",
     "context runway",
@@ -125,7 +126,9 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/checkpointing",
-      "markers": ["on an *empty* prompt opens the rewind"],
+      "markers": [
+        "on an *empty* prompt opens the rewind"
+      ],
       "note": "The claim this registry was built for. The document previously asserted the opposite and called the truth a myth. RE-READ 2026-08-19 against 2.1.235 and unchanged, in both halves and close to verbatim: 'Run /rewind, or press Esc twice when the prompt input is empty, to open the rewind menu' and 'If the prompt input contains text, double Esc clears it instead of opening the menu.' One detail the page adds that the documents do not claim and could usefully: the cleared text goes to input history, so Up recalls it."
     },
     {
@@ -148,7 +151,9 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/permissions#manage-permissions -- and, separately, measured on host against a replay corpus of previously-approved commands",
-      "markers": ["First match wins"],
+      "markers": [
+        "First match wins"
+      ],
       "note": "RE-READ 2026-08-19 against 2.1.235: unchanged, and now DOCUMENTED rather than only measured. 'Rules are evaluated in order: deny, then ask, then allow. The first match in that order determines the outcome, and rule specificity doesn't change the order.' The source field gained the URL and kept the replay corpus, because the two are independent evidence for one claim and collapsing them would lose the less correlated half. Two consequences the page states and the documents do not: a broad deny cannot carry allowlist exceptions, and a bare tool-name deny removes the tool from Claude's context entirely rather than blocking calls to it."
     },
     {
@@ -169,7 +174,10 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/permissions#extend-permissions-with-hooks",
-      "markers": ["`PreToolUse` hook", "broad-allow-plus-hook-deny"],
+      "markers": [
+        "`PreToolUse` hook",
+        "broad-allow-plus-hook-deny"
+      ],
       "note": "RE-READ 2026-08-19 against 2.1.235: unchanged, still verbatim on the page, including the sentence the 2026-08-16 conflict turned on and the exit-2 asymmetry. Read first in this pass because the practice layer's installer now INSTALLS a PreToolUse hook, so this stopped being a claim about the harness in general and became a claim about a thing this pack does. One addition from the same page, which strengthens rather than qualifies it: a hook returning 'allow' also cannot approve rm or rmdir against a critical path, and cannot suppress the prompt for a connector tool an organisation set to ask. RESOLVED 2026-08-16, and it resolved in favour of the older pin rather than against it. This entry and 'hook-decision-schema' had a recorded conflict: the hooks page lists permissionDecision 'allow', which reads as a hook loosening a decision, and neither pin was edited on a hunch because whether that overrode a deny RULE had not been established. The permissions page states it outright -- 'Hook decisions don't bypass permission rules ... a matching deny rule blocks the call, and a matching ask rule still prompts even when the hook returned \"allow\" or \"ask\". This preserves the deny-first precedence.' So 'allow' suppresses the PROMPT, not the floor. The conflict was left standing and dated for six days rather than guessed at, which is what the rule 're-verify, do not just bump the date' looks like when it is actually followed; this is what closing one looks like. Note the asymmetry that came with the answer and is easy to get backwards: a hook cannot loosen a deny, but CAN override an allow, because exit code 2 short-circuits ahead of rule evaluation entirely."
     },
     {
@@ -178,7 +186,10 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/permissions#read-and-edit",
-      "markers": ["Rules are per-tool", "rules are per-tool"],
+      "markers": [
+        "Rules are per-tool",
+        "rules are per-tool"
+      ],
       "note": "RE-READ 2026-08-19 against 2.1.235: unchanged and verbatim -- 'Claude Code checks file permissions against Edit(path) and Read(path) rules only. If you write a path rule for Write, NotebookEdit, Glob, or the legacy MultiEdit tool instead, Claude Code accepts the rule but never consults it, and warns at startup.' ONE TRAP THE ROW COULD BE READ INTO, added here rather than left to be inferred: the page distinguishes a PATH rule from a bare TOOL-NAME rule, and says Claude Code 'doesn't warn about a tool-name rule with no path, such as a deny rule for Write; it matches that rule at the tool level everywhere.' So a bare `Write` deny is real enforcement even though `Write(path)` is decorative. Nothing on the page or in the documents says otherwise; the risk is a reader compressing this row into 'Write rules do nothing'. RE-VERIFIED 2026-08-16, and the re-verification KILLED THE WORKED EXAMPLE while leaving the principle standing. This pin's evidence used to be four rules found by replay, the second of which was 'Read(**/.env) says nothing about cat .env'. That is no longer true -- see 'read-deny-covers-bash-file-commands'. The claim above was narrowed to what the source still supports, the dead example was retired from the documents rather than reworded, and the test that asserted it was renamed and kept to say so. This is the case the whole registry was built for and it is worth reading as one: the sentence carrying the claim never changed, nothing failed, and the pin was six days old -- so neither the marker check nor the 180-day freshness rule could have caught it. Only re-reading the source did. A pin makes rot VISIBLE to someone who looks; it does not look for you."
     },
     {
@@ -202,7 +213,9 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/permissions#compound-commands -- and, separately, a replay corpus",
-      "markers": ["Compound commands split on"],
+      "markers": [
+        "Compound commands split on"
+      ],
       "note": "THE CLAIM WAS INCOMPLETE, found 2026-08-19 by re-reading at 2.1.235. It said four separators; the page enumerates seven: 'The recognized command separators are &&, ||, ;, |, |&, &, and newlines.' Not false, and incomplete in the SAFE direction -- more splitting means more segments checked, so nothing was under-guarded -- but a reader who took the list as exhaustive would think a backgrounding & or a newline-joined pair escaped matching, which is the opposite of true, and would write a permission rule on that belief. Widened rather than reworded. THREE PROSE SITES STILL SAY FOUR and are outside this pass's ownership: CODING-WITH-CLAUDE-CODE.md line 100, claude-permission-toolkit/COMMAND-SHAPE.md line 11, and claude-permission-toolkit/README.md lines 126 and 181. The marker deliberately stops at 'Compound commands split on' so it keeps matching all of them while they are widened; do not extend it to the separator list, or the pin goes stale on the edit that fixes the prose. Note also that neither the marker check nor the 180-day rule could have caught this: the sentence was accurate as far as it went."
     },
     {
@@ -211,7 +224,10 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/memory#path-specific-rules -- and, separately, measured on host",
-      "markers": ["with a `paths:` glob", "with `paths:`"],
+      "markers": [
+        "with a `paths:` glob",
+        "with `paths:`"
+      ],
       "note": "RE-READ 2026-08-19 against 2.1.235: unchanged, and documented rather than only measured -- 'Path-scoped rules trigger when Claude reads files matching the pattern, not on every tool use.' The unconditional-load half was added to the claim because the pack ships a rules file and the two halves are one decision. Two behaviours on the page that no pin here asserts and no document depends on: brace expansion is bounded by a per-rule budget of 1,000 expanded patterns and a pattern that would exceed it is used UNEXPANDED, matching nothing; and a '[' that cannot be read as a bracket expression makes that one pattern match nothing while the rule's others keep working."
     },
     {
@@ -237,6 +253,29 @@
         "the PreToolUse guard"
       ],
       "note": "THE CLAIM WAS WRONG IN TWO PLACES, found 2026-08-19 by re-reading at 2.1.235, and both are the compression rather than the source. (1) permissionDecision was recorded as taking 'allow, deny or escalate'. The page's decision-control table reads 'One of \"allow\", \"deny\", \"ask\", or \"escalate\"' -- FOUR values, and the missing one is the interesting one, because 'ask' is the value a guard wanting a prompt rather than a block should return, and a reader of the old claim would have reached for 'escalate'. (2) 'the exit code is not the refusal channel' is true of the STRUCTURED refusal and false as an absolute: exit 2 blocks the call, which this registry's own 'hook-tighten-only' pin has recorded since 2026-08-16. Two pins describing one mechanism disagreed with each other for three days and nothing failed, because a marker check cannot compare two claims. The prose the markers point at was already the careful version -- claude-permission-toolkit/README.md line 186 says the exit code is not the refusal channel and then immediately says a non-zero exit also blocks -- so this was a registry defect, not a document one, and it is the direction that is easiest to miss: the compression is what a later reader trusts. Also new since the last read: updatedInput lets a hook rewrite the tool input instead of refusing it, which is a capability no document here mentions. Pinned when the guard was packaged. The shipped hooks are JSON files and .ps1/.py, which the sweep does not cover -- so this pin is what dates the contract they depend on. The conflict this note used to record against 'hook-tighten-only' -- whether permissionDecision 'allow' can override a deny RULE -- was RESOLVED 2026-08-16 from the permissions page: it cannot. See that pin. Still re-verify the two together; they describe one mechanism from two sides."
+    },
+    {
+      "id": "memory-supersede-posttooluse-matcher",
+      "claim": "A PostToolUse hook runs after a tool call succeeds, and a matcher of Write|Edit (letters and | only) matches either tool name exactly. A hook handler may also carry an optional `if` field holding one permission rule, evaluated on PostToolUse among other tool events, to narrow when it runs; leaving it unset means the hook runs on every matched call.",
+      "verified_against": "2.1.340",
+      "verified_on": "2026-12-09",
+      "source": "https://code.claude.com/docs/en/hooks",
+      "markers": [
+        "PostToolUse, `Write` and `Edit` (no `if` filter"
+      ],
+      "note": "Pinned when the memory toolkit's supersede nudge was added. The sweep flagged the README's hook table on PostToolUse; the existing PostToolUse pin covers the auto-rebuild sentence, not this row, and this row also asserts that an `if` filter exists, so it gets its own pin rather than a second marker on that one. The script does its own store check, which is why it ships with no `if` filter."
+    },
+    {
+      "id": "deep-dive-gate-hook-events",
+      "claim": "PreToolUse can match the AskUserQuestion tool, and a permissionDecision of deny prevents the call, with permissionDecisionReason shown to Claude. A Stop or SubagentStop hook blocks stopping with decision: block plus a required reason; stop_hook_active is true when Claude is already continuing because of a stop hook. Stop input carries last_assistant_message and transcript_path (which may not yet hold the current turn's latest messages); SubagentStop input also carries agent_id and agent_transcript_path, the subagent's own transcript. On exit 0 the JSON decision fields printed to stdout decide (a deny or block there does block); a hook that exits with a nonzero code other than 2 and no valid JSON, fails to start, prints invalid JSON or times out is a non-blocking error and the action proceeds on most events, unless the hook entry sets onFailure to block. The default command-hook timeout is 600 seconds.",
+      "verified_against": "2.1.340",
+      "verified_on": "2026-12-09",
+      "source": "https://code.claude.com/docs/en/hooks",
+      "markers": [
+        "`PreToolUse` on `AskUserQuestion`",
+        "a hook that fails or times out does not block on most events"
+      ],
+      "note": "Pinned when the deep-dive toolkit was added. The gate's fail-open contract rests on the non-blocking-error half: main() exits 0 on any exception, and anything that crashes before main() relies on the harness treating a non-2 exit as non-blocking. Two details the page states that the toolkit does not depend on but a reader may want: Claude Code overrides a Stop block after a run of consecutive continuations (the gate bounds itself well inside that); re-read 2026-12-09 the page also states that stdout passing schema validation decides even on a nonzero exit, which is why the claim says 'and no valid JSON', and for AskUserQuestion an allow decision alone is not sufficient -- the gate never returns allow, only deny or nothing. The page's own wording on transcript_path is why the gate prefers last_assistant_message when present."
     },
     {
       "id": "settings-permissions-schema",
@@ -298,7 +337,9 @@
       "verified_against": "2.1.235",
       "verified_on": "2026-08-19",
       "source": "https://code.claude.com/docs/en/memory#storage-location",
-      "markers": ["`autoMemoryDirectory`"],
+      "markers": [
+        "`autoMemoryDirectory`"
+      ],
       "note": "RE-READ 2026-08-19 against 2.1.235: unchanged. autoMemoryDirectory is still readable from any settings scope, still must be absolute or ~/-prefixed, and CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 still switches the feature off. One condition the claim does not carry and a recipient installing into a shared repo should: set in a project's .claude/settings.json it is honoured under the same workspace-trust rule as hooks in settings files, so it does not take effect in an untrusted folder. Pinned because the toolkit ships its own CLAUDE_MEMORY_DIR / --dir, which point the SCRIPT at a directory and do not relocate the real store. A reader who assumed otherwise would reorder an index the harness never reads."
     },
     {
@@ -307,8 +348,50 @@
       "verified_against": "2.1.233",
       "verified_on": "2026-08-10",
       "source": "measured on host",
-      "markers": ["status line reporting context runway"],
+      "markers": [
+        "status line reporting context runway"
+      ],
       "note": "DELIBERATELY LEFT AT ITS OLDER DATE by the 2026-08-19 pass, and saying so is the point. The re-verification was prioritised by what this pack now ships and what is most likely to have moved -- the permission rows, the PreToolUse rows, the settings-layering row, the skill listing and CLAUDE.md loading rows, and the auto-memory rows, every one of which is a claim about a mechanism the practice layer installs or a document it distributes. This row is none of those: it is a capability statement about a status line the pack does not ship, and it is the one row still inside its 180-day window with no consumer. It will expire on its own in February. Bumping it to 2.1.235 without opening the statusLine documentation would have been the exact move this file forbids -- a blanket date change wearing the shape of a re-verification -- and a partial pass labelled honestly is worth more than a complete one that is not."
+    },
+    {
+      "id": "posttooluse-updatedoutput",
+      "claim": "A PostToolUse hook can rewrite the tool's output before the model processes it, by writing hookSpecificOutput.updatedOutput -- an object carrying stdout, stderr and exit_code -- to stdout and exiting 0. It is the only hook event that can rewrite output at all. It receives tool_output on stdin. Exit 2 is informational here: the tool has already run, so stderr reaches the model but the output is not suppressed.",
+      "verified_against": "2.1.282",
+      "verified_on": "2026-09-25",
+      "source": "https://code.claude.com/docs/en/hooks",
+      "markers": [
+        "Rewrites tool output before the model sees it",
+        "It can rewrite the output before the model processes it",
+        "this is a `PostToolUse` hook",
+        "PostToolUse` redaction hook"
+      ],
+      "note": "The claim the whole S3 control rests on. If PostToolUse could NOT rewrite output, redact_output.py would be a warning printed after the credential was already in context -- a materially weaker thing than what its README claims, so this pin is load-bearing rather than ceremonial. Read 2026-09-25 against 2.1.282: the reference states PostToolUse 'fires after a tool call succeeds, allowing you to inspect, log, validate, or modify the tool's output before Claude sees it', and documents hookSpecificOutput.updatedOutput with a {stdout, stderr, exit_code} example. The negative half was read in the same pass and matters as much: decision/reason are NOT PostToolUse fields, and exit 2 there cannot suppress output the way it blocks a call at PreToolUse."
+    },
+    {
+      "id": "pretooluse-is-the-blocking-surface",
+      "claim": "PreToolUse is the hook event that runs BEFORE a tool call and can block it, which is why the S1 command-construction guard lives there and not at PostToolUse. A guard at PostToolUse cannot un-run the command.",
+      "verified_against": "2.1.282",
+      "verified_on": "2026-09-25",
+      "source": "https://code.claude.com/docs/en/hooks",
+      "markers": [
+        "The command about to run",
+        "The one permitted exception is",
+        "guards are the permitted exception",
+        "two implementations in parity",
+        "pass every control here"
+      ],
+      "note": "Not a new claim -- the substance is already pinned by the PreToolUse decision entry above, which this does not restate. What is registered here is the secrets toolkit's DEPENDENCE on it: SPEC.md divides the surfaces by WHERE interception is possible, and the whole S1/S3 split collapses if PreToolUse stops being able to block. Re-read 2026-09-25 against 2.1.282 and unchanged. The lines these markers cover are references to where a control lives rather than fresh assertions about the harness, which is exactly the case a keyword sweep cannot distinguish -- so they are registered rather than reworded to slip past the sweep."
+    },
+    {
+      "id": "posttooluse-fires-on-tool-name",
+      "claim": "A PostToolUse hook runs after a tool call succeeds and is selected by a `matcher` on the TOOL NAME, so `PostToolUse(Write)` fires on every successful Write and can be used to rebuild a derived artifact from what was just written.",
+      "verified_against": "2.1.282",
+      "verified_on": "2026-09-25",
+      "source": "https://code.claude.com/docs/en/hooks",
+      "markers": [
+        "auto-rebuild on every memory write"
+      ],
+      "note": "FOUND BY ACTIVATING A DORMANT GUARD, not by review. This claim sat unpinned in the memory toolkit's README since that toolkit shipped, because `PostToolUse` was not in harness_keywords -- so the sweep walked straight past it while reporting a clean run. It was added to the keyword list on 2026-09-25 for the secrets toolkit's own S3 claims, and the FIRST run of the widened sweep failed on this line. That is the point of widening a keyword list rather than registering one document at a time: the new keyword is retroactive over everything already shipped, and what it finds first is the claim nobody had a reason to re-read. Re-read 2026-09-25 against 2.1.282 and correct as written."
     }
   ]
 }

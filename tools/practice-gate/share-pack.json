@@ -157,9 +157,18 @@
       }
     ]
   },
-  "unscanned": [],
+  "unscanned": [
+    {
+      "path": "claude-eval-toolkit/skill2env_vendor/upstream/LICENSE",
+      "reason": "The verbatim Apache-2.0 licence of the vendored third-party files beside it. It is extensionless, and an empty extension cannot join the scan's list without pulling in every extensionless file, so it is registered instead. It cannot be edited in this tree either way: check_vendor.py holds it byte-exact to the pinned upstream commit (sha256 in UPSTREAM.json), and Apache-2.0 4(a) requires a copy of it to travel with those files, so a redaction finding in it could not be acted on. Its only content beyond the standard licence text is the upstream copyright line."
+    }
+  ],
   "root_file_allowed": [],
   "secret_fixtures": [
+    {
+      "path": "claude-secrets-toolkit/secret-class-controls.json",
+      "reason": "The positive and negative controls for every class in the shared classifier. Each entry is that class's own shape with an obviously-fake body, long enough to reach the pattern's length floor and no longer -- they are credential-SHAPED on purpose, because that is what a positive control IS, so a secret scanner reads the table as a wall of leaks. Registered rather than narrowed, for the reason the two entries below give: loosening the patterns to spare this file would miss the real thing, and generating the samples at run time would test the generator instead of the pattern. The counter-examples are in the same file and must NOT match, which is the half that keeps a widened class from filling real output with noise."
+    },
     {
       "path": "claude-permission-toolkit/guard-probes.json",
       "reason": "The shared probe corpus for the two secret guards. Every probe is a command carrying a credential-shaped literal on purpose -- that is what the guards are asked to block -- so a secret scanner reads this file as a wall of leaks. Registered rather than narrowed: the alternative is patterns loose enough to miss the real thing."

@@ -1,0 +1,43 @@
+# Copy to <repo>/.ci-lite.toml and edit. Read by tools/ci-lite/ci_lite.py (2.0.0+ for schema 2).
+# Local lite NEVER replaces a GitHub check: it only saves the push that would have failed anyway.
+# A config without `schema = 2` is read as schema 1 and behaves exactly as under ci_lite 1.x.
+
+[settings]
+schema = 2
+base = "auto"                 # merge-base with whatever origin/HEAD points at (main or master)
+budget_seconds = 90           # contract default 90, maximum 120; work past it is listed NOT RUN
+test_command = "python -m pytest -q -x -p no:cacheprovider {paths}"
+test_batch = true             # one test process for ALL mapped paths ({paths} = all of them)
+include_untracked = false     # a push sends commits only: uncommitted and untracked files are ignored
+
+# Files that need no local check at all: never tested, never reported "unmapped".
+# [[check]] entries still see them (a check on "SKILL.md" still fires).
+[exclude]
+globs = ["**/*.md", "docs/**", "LICENSE*"]
+
+# Files that make a narrow run meaningless: lite then runs only [[check]] linters and says the
+# full suite runs on GitHub. A shared file mapped to "some tests" would be false comfort.
+[wide]
+globs = ["pyproject.toml", "uv.lock", "conftest.py", ".github/**"]
+
+# Regex (full match) on a changed path. Groups feed {0}, {1}, or {name} in `tests`. Every rule
+# that matches contributes (union, not first match); narrow one with `exclude` (regex, full match).
+[[rule]]
+match = 'skills/([^/]+)/.*\.py'
+tests = ["skills/{0}/tests"]
+exclude = 'skills/[^/]+/fixtures/.*'
+
+[[rule]]
+match = '(tests/.*test_.*\.py)'   # a test file maps to itself
+tests = ["{0}"]
+
+# Linters / quick checks on the changed files that match `glob` (a string or a list), minus
+# `exclude`. {files} is expanded; identical expanded commands run once. `cost_s` seeds the
+# cheapest-first queue (otherwise the recorded average is used) and lets a check that cannot fit
+# the remaining budget be skipped, with the reason, before it starts. `local_only = true` marks a
+# check that GitHub Actions does not run, so --lint-config does not flag it.
+[[check]]
+glob = ["*.py", "*.pyi"]
+exclude = "vendor/**"
+command = "ruff check {files}"
+cost_s = 3

@@ -1,0 +1,10 @@
+[
+  {"query": "The checkout alert just fired and errors are climbing in one region. Is this a sev1, and who do I wake?", "expected_skill": "incident-triage"},
+  {"query": "Latency on the payments path doubled in the last ten minutes. How bad is this right now?", "expected_skill": "incident-triage"},
+  {"query": "We resolved last night's outage an hour ago. Draft the post-incident review from this timeline.", "expected_skill": "incident-writeup"},
+  {"query": "The incident is closed. What should the writeup say about what actually caused it?", "expected_skill": "incident-writeup"},
+  {"query": "Turn the database failover steps we just did into a runbook the next on-call can follow.", "expected_skill": "runbook-author"},
+  {"query": "Update the runbook for rotating the service credentials: add a check between each step.", "expected_skill": "runbook-author"},
+  {"query": "Explain what a service level objective is, in two sentences.", "expected_skill": "none"},
+  {"query": "What is 17 times 23?", "expected_skill": "none"}
+]

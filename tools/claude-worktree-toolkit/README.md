@@ -226,7 +226,11 @@ Yes, the silly `<adjective>-<animal>` names are load-bearing morale infrastructu
 their keep twice over: `bamboozled-quokka` is easier to say out loud across a desk than
 `feature-branch-3`, and it is memorable enough that you notice when you are in the wrong one.
 
-182 animals × 141 adjectives ≈ 25,000 names, so you'll go a long time before a repeat.
+385 animals × 283 adjectives ≈ 109,000 names, so you'll go a long time before a repeat — and
+each pool is a shuffle bag (`_Wt-NextFromPool`), not an independent random draw: an adjective or
+animal is held out of rotation once picked and can't come up again until every other one in its
+pool has, so short runs never repeat before a full cycle. State is a small gitignored
+`wt-name-cycle-state.json` next to `wt.ps1`; delete it any time to start a fresh cycle.
 
 ### Animal lore
 
@@ -239,7 +243,7 @@ their keep twice over: `bamboozled-quokka` is easier to say out loud across a de
 
 Glosses live in `animal-lore.ps1` next to `wt.ps1`, keyed by animal, each entry an
 icon plus 5–10 words. Icons are matched to the clade — a whale for a minke, an owl for a
-morepork, 🐾 only for the ~20 animals Unicode has nothing for. Keep the two files together:
+morepork, 🐾 only for the ~30 animals Unicode has nothing for. Keep the two files together:
 the path is resolved off `$PSScriptRoot`, and a missing lore file just means no gloss (never
 an error). Hand-named worktrees like `release-hotfix` match nothing and print nothing.
 

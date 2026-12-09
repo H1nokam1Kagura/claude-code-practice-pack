@@ -1,0 +1,51 @@
+{
+  "//": "Wire the deep-dive gate. Merge the three blocks below into the hooks object of your settings.json",
+  "//_1": "(user or project). Replace /ABSOLUTE/PATH/TO with where you copied deep_dive_gate.py, and python",
+  "//_2": "with a full interpreter path if python is not on the PATH the hook shell sees. Use forward slashes on",
+  "//_3": "Windows too. The argument after the script is the mode and must stay as written: ask, stop, endrun.",
+  "//_4": "The Stop timeout must stay at least twice the classifier budget in the script; a test checks that.",
+  "//_5": "Keep the script path in its double quotes: the command runs through a shell, which splits an unquoted",
+  "//_6": "path at its spaces and the gate silently stops running. Leave python a bare word (a quoted first word is",
+  "//_7": "not a command in PowerShell). If the interpreter path has spaces, use the exec form, which runs no shell:",
+  "//_8": "\"command\": \"C:/Program Files/Python/python.exe\", \"args\": [\"/ABSOLUTE/PATH/TO/deep_dive_gate.py\", \"stop\"].",
+  "//_9": "Nothing is in effect until you open a new session.",
+
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/ABSOLUTE/PATH/TO/deep_dive_gate.py\" ask",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/ABSOLUTE/PATH/TO/deep_dive_gate.py\" stop",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"/ABSOLUTE/PATH/TO/deep_dive_gate.py\" endrun",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+
+  "//classifier": "Optional. Leave DEEP_DIVE_CLASSIFIER_CMD unset to run the deterministic lint alone. See README.md."
+}
