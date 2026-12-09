@@ -1,0 +1,4 @@
+4daae7528bb2c3e5abf8a05b7ecc7fd210c63f3d3f3ecdf0ab5800fb29eccb96  README.md
+fe61c739c56c5676cf3ae20727e988e91891c1b591b7215c49c962eaeab93fc9  ci-lite.example.toml.txt
+032321f13be62448e8fc97e6feeb8a8af28ac4bcf743e86217b2e1218ff0209a  ci_lite.py
+d36d8a2083ada50efecb9d3c140f9cc2705257a1a3e2743fb6267b624b2c4af8  test_ci_lite.py

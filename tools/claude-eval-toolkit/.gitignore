@@ -1,0 +1,3 @@
+# Run outputs and caches are local measurements, never shipped.
+runs/
+__pycache__/

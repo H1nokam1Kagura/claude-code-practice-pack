@@ -48,10 +48,35 @@ $script:WtHome = if ($env:WT_HOME) { $env:WT_HOME } else { Join-Path $HOME 'wt' 
 $script:WtBase = if ($env:WT_BASE) { $env:WT_BASE } else { 'main' }
 # Co-author trailer appended when you commit with -Coauthor (edit to taste).
 $script:WtCoauthorTrailer = 'Co-Authored-By: Claude <noreply@anthropic.com>'
+# Shuffle-bag state for _Wt-NextFromPool (name-generator word/animal cycling). Gitignored.
+$script:WtCycleStateFile = Join-Path $PSScriptRoot 'wt-name-cycle-state.json'
 
 function script:_Wt-Slug([string]$Branch) {
     # feat/foo-bar -> feat-foo-bar ; keep it filesystem-safe and readable
     ($Branch -replace '[/\\]', '-' -replace '[^A-Za-z0-9._-]', '').Trim('-')
+}
+
+function script:_Wt-NextFromPool([string]$Key, [string[]]$Pool) {
+    # Shuffle-bag per pool ('words' or 'animals'): a random pick is held out of rotation once
+    # used, so nothing repeats until every item in that pool has come up — then it reshuffles
+    # for a fresh cycle. Persisted in wt-name-cycle-state.json (gitignored) so the cycle
+    # survives across sessions/windows, not just this process. Missing/corrupt state, or a
+    # pool that has changed size since it was written, just starts a fresh shuffled cycle —
+    # decoration, never a reason to fail a worktree name.
+    $state = @{}
+    if (Test-Path -LiteralPath $script:WtCycleStateFile) {
+        try {
+            $raw = Get-Content -LiteralPath $script:WtCycleStateFile -Raw | ConvertFrom-Json
+            if ($raw) { $raw.PSObject.Properties | ForEach-Object { $state[$_.Name] = @($_.Value) } }
+        } catch { $state = @{} }
+    }
+    $remaining = @()
+    if ($state.ContainsKey($Key)) { $remaining = @($state[$Key] | Where-Object { $_ -in $Pool }) }
+    if (-not $remaining -or $remaining.Count -eq 0) { $remaining = @($Pool | Get-Random -Count $Pool.Count) }
+    $pick = $remaining[0]
+    $state[$Key] = @($remaining | Select-Object -Skip 1)
+    try { ($state | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $script:WtCycleStateFile -Encoding utf8 } catch {}
+    $pick
 }
 
 # ── animal lore: a one-line gloss for the animal in a generated worktree name ─
@@ -145,7 +170,25 @@ function script:_Wt-FunName {
         'radical','tubular','righteous','bogus','heinous','stoked','grody','wicked','fresh','dope',
         # 2026 intake
         'cooked','lockedin','crashingout','aurafarming','yappy','glazed','brainrotted','clankered',
-        'chopped','lorepilled','tuff','mogging','npcpilled','unclockable'
+        'chopped','lorepilled','tuff','mogging','npcpilled','unclockable',
+        # 2026-09 doubling
+        'wacky','zany','loony','batty','daffy','dotty','nutty','silly','giggly','snorty',
+        'wheezy','slouchy','droopy','saggy','baggy','lumpy','bumpy','crusty','musty','dusty',
+        'rusty','fussy','mopey','dopey','sleazy','cheesy','sappy','corny','hokey','kitschy',
+        'flashy','glitzy','peachy','sunny','breezy','blustery','gusty','snowy','frosty','icy',
+        'chilly','sweltering','sizzling','steamy','soggy','slimy','gooey','sticky','splashy',
+        'wading','paddling','hopping','skipping','bounding','leaping','tiptoeing','sneaking',
+        'creeping','sprinting','dashing','darting','zigzagging','weaving','wandering','rambling',
+        'roaming','drifting','floating','hovering','bobbing','teetering','tottering','stumbling',
+        'tripping','prowling','stalking','foraging','scavenging','hoarding','nesting','burrowing',
+        'tunneling','digging','spelunking','exploring','adventuring','questing','globetrotting',
+        'jetsetting','roadtripping','daydreaming','stargazing','moonwalking','breakdancing',
+        'tapdancing','cartwheeling','somersaulting','bellyflopping','cannonballing','zooming',
+        'vrooming','revving','facepalming','eyerolling','shrugging','yawning','napping','snoring',
+        'drooling','mumbling','muttering','grumbling','whining','moaning','groaning','griping',
+        'squabbling','bickering','conspiring','peckish','famished','ravenous','gluttonous','greedy',
+        'stingy','frugal','thrifty','soupedup','hyperactive','overcaffeinated','sugarhigh','extra',
+        'salty','thirsty','pressed','shook','gassedup','hyped','amped','pumped','geeked','jazzed'
     )
     $animals = @(
         'narwhal','quokka','platypus','axolotl','wombat','pangolin','capybara','ocelot','meerkat',
@@ -167,16 +210,41 @@ function script:_Wt-FunName {
         'dovekie','avocet','lapwing','whimbrel','velvetworm','seapig','coconutcrab','yeticrab','springtail',
         'glowworm','katydid','treehopper','dobsonfly',
         'orca','beluga','boto','porpoise','minke','humpback','dolphin','luwak',
-        'boobook','morepork','sawwhet','scops','elfowl','barnowl','fishowl'
+        'boobook','morepork','sawwhet','scops','elfowl','barnowl','fishowl',
+        # 2026-09 doubling
+        'tarsier','ayeaye','mandrill','drill','colobus','langur','douc','uakari','howler','titi',
+        'muriqui','bonobo','orangutan','siamang','wolf','coyote','jackal','bushdog','cheetah','bobcat',
+        'cougar','jaguar','leopard','tiger','sunbear','slothbear','spectacledbear','polarbear','sealion',
+        'elephantseal','leopardseal','saola','muskox','takin','tahr','chamois','klipspringer','dikdik',
+        'gerenuk','oribi','duiker','nyala','bongo','addax','oryx','gemsbok','springbok','impala','kudu',
+        'eland','wildebeest','hartebeest','waterbuck','muntjac','sika','moose','caribou','guanaco',
+        'vicuna','dromedary','warthog','peccary','tamandua','anteater','panda','redpanda','cloudedleopard',
+        'snowleopard','vole','muskrat','guineapig','cavy','kangaroorat','pocketmouse','woodrat','wallaroo',
+        'tammar','dunnart','antechinus','honeypossum','sugarglider','tigerquoll','monito','albatross',
+        'frigatebird','booby','gannet','cormorant','pelican','flamingo','spoonbill','ibis','stork',
+        'marabou','secretarybird','caracara','kestrel','osprey','harrier','kite','vulture','condor',
+        'lammergeier','snowyowl','eagleowl','nightjar','whippoorwill','sunbird','honeyeater','honeycreeper',
+        'weaver','whydah','manakin','cotinga','bowerbird','riflebird','lyrebird','emu','rhea','tinamou',
+        'sandgrouse','bustard','seriema','jacana','bittern','heron','egret','skimmer','tern','skua',
+        'guillemot','razorbill','gharial','caiman','alligator','tuatara','gilamonster','monitorlizard',
+        'basilisk','anole','agama','tegu','chuckwalla','thornydevil','frillneck','racerunner','glasslizard',
+        'caecilian','treefrog','dartfrog','goliathfrog','surinamtoad','tomatofrog','sturgeon','paddlefish',
+        'lamprey','gar','tarpon','bonefish','stonefish','lionfish','flyingfish','sailfish','marlin',
+        'swordfish','remora','mantaray','stingray','sawfish','electriceel','archerfish','lanternfish',
+        'gulpereel','frilledshark','goblinshark','hammerhead','thresher','whaleshark','mantisshrimp',
+        'vampiresquid','giantsquid','dumbooctopus','bobtailsquid','seaurchin','starfish','brittlestar',
+        'featherstar','trilobite','firefly','ladybug','stagbeetle','herculesbeetle','goliathbeetle',
+        'stickinsect','leafinsect','antlion','lacewing','mayfly','damselfly','dragonfly','cicada',
+        'termite','weta'
     )
     for ($i = 0; $i -lt 12; $i++) {
-        $name = '{0}-{1}' -f (Get-Random -InputObject $words), (Get-Random -InputObject $animals)
+        $name = '{0}-{1}' -f (_Wt-NextFromPool 'words' $words), (_Wt-NextFromPool 'animals' $animals)
         $dirTaken = Test-Path (Join-Path $script:WtHome $name)
         $branchTaken = git -C $script:WtRepo rev-parse --verify --quiet "refs/heads/$name" 2>$null
         if (-not $dirTaken -and -not $branchTaken) { return $name }
     }
     # extremely unlucky — add a short suffix so it can't collide
-    '{0}-{1}-{2:x3}' -f (Get-Random -InputObject $words), (Get-Random -InputObject $animals), (Get-Random -Maximum 4095)
+    '{0}-{1}-{2:x3}' -f (_Wt-NextFromPool 'words' $words), (_Wt-NextFromPool 'animals' $animals), (Get-Random -Maximum 4095)
 }
 
 function script:_Wt-KebabBranch([string]$Raw) {

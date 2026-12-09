@@ -1,0 +1,53 @@
+{
+  "repository": "https://github.com/NVlabs/Skill2Env",
+  "commit": "9beb0b64a70290f862c8374bbef21f2ac88992ab",
+  "commit_date": "2026-09-21T09:35:11Z",
+  "license": "Apache-2.0",
+  "vendored_on": "2026-09-26",
+  "files": {
+    "upstream/LICENSE": {
+      "upstream_path": "LICENSE",
+      "status": "verbatim",
+      "git_blob": "001a3281169d6ade30cd1a44544029254ba490a8",
+      "sha256": "4f321b887d0350e672e06c8a8bc85cff17ee2d1f3c360617079041ceee324c81"
+    },
+    "upstream/axes.py": {
+      "upstream_path": "skill2env/axes.py",
+      "status": "verbatim",
+      "git_blob": "f86388839aef82749399c8ad876ac97efa5253e0",
+      "sha256": "8134bc5f6790af622c56d75cf23b7b8c66aace1ad945873ad56d7fd3a00baf7a"
+    },
+    "upstream/models.py": {
+      "upstream_path": "skill2env/models.py",
+      "status": "verbatim",
+      "git_blob": "60337205ef027dfdc26115c18992661b515c5a5e",
+      "sha256": "b8d1fb5fa4c3ea65cf233e37e4f21c31808984355f1c557135c9d38ea8e7a32d"
+    },
+    "upstream/prompts.py": {
+      "upstream_path": "skill2env/prompts.py",
+      "status": "verbatim",
+      "git_blob": "16c36e7df64fc2975f514976c7008acbfc19eab1",
+      "sha256": "5a2230a8a2c368b9712162577a3c6ae75a90ad32e8b41f902b39e594f0d4f1b3"
+    },
+    "upstream/validation.py": {
+      "upstream_path": "skill2env/validation.py",
+      "status": "reference-only",
+      "git_blob": "986cec9c3c46141c4d021a0cafa707092a7e33c2",
+      "sha256": "8b332613f71f253771a5a8c3b27eb8b6f7e62fa0b1d54eb0d22e5499df5eeb57"
+    }
+  },
+  "modified": {
+    "adapted/gates.py": {
+      "derived_from": "skill2env/validation.py"
+    },
+    "adapted/prompts_local.py": {
+      "derived_from": "skill2env/prompts.py"
+    }
+  },
+  "not_vendored": {
+    "skill2env/task_config.py": "imports harbor + pydantic; only validates Harbor task.toml, which we do not produce",
+    "skill2env/generator.py, pipeline.py, batch.py, submit.py, cli.py, generator.Dockerfile": "hard-wired to the Codex CLI (OpenAI, ~/.codex/auth.json) and nested Docker on a Linux host -- not a pluggable model backend",
+    "skill2env/output.py, tracker.py, bundle.py, buildaudit.py": "Harbor output layout and run bookkeeping for the pipeline above",
+    "SkillHub/": "third-party skills under their own licences -- never vendor"
+  }
+}

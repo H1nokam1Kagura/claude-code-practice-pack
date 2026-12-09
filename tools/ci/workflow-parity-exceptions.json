@@ -119,22 +119,29 @@
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Build every profile (strict)",
-      "command": "Build-Project.ps1 -All -Force -Strict",
+      "command": "Build-*.ps1 -All -Force -Strict",
       "reason": "Renders every profile with -Strict, which turns an unresolved token from a warning into a build failure. It runs inside the release-bundle tree -- the step sets its own working directory -- and that tree is not in the share pack, so a recipient has no profiles to build and no builder to build them with. Hosted-only for scope, not for cost."
     },
     {
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Plugin parity",
-      "command": "*/plugin-marketplace/tools/Check-PluginParity.ps1",
+      "command": "*/tools/Check-PluginParity.ps1",
       "reason": "Compares a flat bundle against the marketplace plugin derived from it, baselined so that known editorial divergence stays silent and only NEW drift fails. Both sides of that comparison live in the release-bundle tree, which the share pack does not carry, so there is nothing for a portable copy of this step to read."
     },
     {
       "kind": "ci-only",
       "workflow": "ci",
       "label": "Plugin is generated, not hand-edited",
-      "command": "*/plugin-marketplace/tools/Derive-Plugin.ps1 -Check",
+      "command": "*/tools/Derive-Plugin.ps1 -Check",
       "reason": "Regenerates the plugin from the bundle and requires no diff. The parity step above does not cover this: it strips frontmatter before diffing, so a hand-edited file can pass at residual zero while differing from what the generator produces -- which is how three identifiers diverged unnoticed before the generator existed. Same scope answer as everything else in this job: the tree it regenerates is not shipped."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Desktop scoring library is generated, not hand-edited",
+      "command": "*/Derive-DesktopScoring.ps1 -Check",
+      "reason": "Regenerates the Claude Desktop scoring library from the scoring-suite bundle and requires no diff; it fell four releases behind while hand-maintained. Same scope answer as the plugin generator above: both the bundle and the library live in the release tree, which the share pack does not carry, so a portable copy of this step has nothing to read."
     },
     {
       "kind": "ci-only",
@@ -181,6 +188,41 @@
     {
       "kind": "ci-only",
       "workflow": "ci",
+      "label": "Absence-gate parity can fail (negative controls)",
+      "command": "python */lenses/check_absence_gate_parity.py --self-test",
+      "reason": "Negative controls for the gate below. Same scope answer as the doctrine renderer above and for the same single reason -- the eight bundle trees it compares are not in the share pack -- so a portable copy would have nothing to point at. Registered separately from the live run on purpose: controls and live run are two different claims, and one entry covering both would let either disappear in silence."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Absence-gate control text is identical in every copy",
+      "command": "python */lenses/check_absence_gate_parity.py",
+      "reason": "Holds every copy of the ABSENCE-GATE block to its authored source, which is the half of the doctrine contract the renderer above cannot reach: --check covers only bundles declared generated, one of the eight that ship SHARED_DOCTRINE.md, and the other seven are hand-maintained because DP-5 forbids the cross-folder reference that would fix it. Hosted-only for the same reason as its controls, not a cost or scheduling judgement."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Shared-tool parity can fail (negative controls)",
+      "command": "python */lenses/check_shared_tool_parity.py --self-test",
+      "reason": "Negative controls for the gate below, and the six cases are the load-bearing half -- one of them asserts that a CR-only difference FAILS, which is the opposite of how this repo treats prose, because a line ending in an executable changes what runs. Hosted-only for the same single reason as the doctrine and absence-gate entries above: the per-suite bundle trees it compares are not in the share pack, so a portable copy would have nothing to point at. Registered apart from the live run deliberately -- controls and live run are two claims, and one entry covering both lets either vanish quietly."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Shared tools are identical in every suite that carries them",
+      "command": "python */lenses/check_shared_tool_parity.py",
+      "reason": "DP-5 keeps every bundle flat and self-contained, so a tool several suites call is COPIED per suite rather than shared by reference -- the same constraint that duplicates SHARED_DOCTRINE.md, with a sharper consequence. A drifted .py does not read oddly, it BEHAVES differently: one suite silently reading tracked-deleted text as current while its neighbour reads it correctly is two different answers to the same question depending on which folder was opened. Byte-exact, no normalisation. Hosted-only because the suite trees are outside the share pack."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Proposal-review CLI deploy refuses retired connectors",
+      "command": "python -I -X utf8 -m unittest discover -s */proposal-review-plugin/tests -v",
+      "reason": "Holds Deploy-CliAgents.ps1's retired-connector guard to a hand-written list of every retired prefix and every live connector, so widening the refusal onto the plugin's own live connector keys, or dropping a retired domain from it, fails rather than passing silently. Hosted-only because the proposal-review plugin is a suite bundle, outside the share pack, so a portable copy would have nothing to point at."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
       "label": "Command-parity gate can fail (negative controls)",
       "command": "python .github/scripts/check_command_parity.py --self-test",
       "reason": "Negative controls for the gate that holds each installed command description to its skill twin. The gate lives under .github/scripts/ and reads commands/ and skills/, none of which is in the share pack, so the portable workflow has nothing to point at. Registered separately from the live run below on purpose: controls and live run are two different claims, and a single entry covering both would let either one disappear silently."
@@ -216,6 +258,55 @@
     {
       "kind": "ci-only",
       "workflow": "ci",
+      "label": "Vendored Skill2Env drift check can fail (negative controls)",
+      "command": "python evals/skill2env_vendor/check_vendor.py --self-test",
+      "reason": "Negative controls for the byte-exact pin on vendored NVlabs/Skill2Env code. evals/ is not in the share pack, so a recipient's tree has nothing to check and the mirrored step would fail on every run."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Vendored Skill2Env matches its pin; case-acceptance gates behave",
+      "command": "python evals/skill2env_vendor/check_vendor.py",
+      "reason": "The live run of the pin check above, plus the oracle/do-nothing acceptance gate and leak scan built on the vendored code. Same scope reason: evals/ is not shipped."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Case-compiler Phase 1 behaves as documented (offline controls)",
+      "command": "python evals/case-compiler/selftest.py",
+      "reason": "Offline controls for the case compiler's clause split, testability classification and source search. evals/ is not in the share pack, so a recipient's tree has nothing to run."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Case-compiler Phase 2a admission gates behave as documented (offline controls)",
+      "command": "python evals/case-compiler/selftest_p2.py",
+      "reason": "Offline controls for the coded-rule case admission gates, run against a fake engine. Same scope reason: evals/ is not shipped."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Case-compiler Phase 2b gates and agent loop behave as documented (offline controls)",
+      "command": "python evals/case-compiler/selftest_p2b.py",
+      "reason": "Offline controls for prose-clause case admission, the tool-using agent loop and the control verdicts. Same scope reason: evals/ is not shipped."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Case-compiler Phase 3 card gates and interpreter behave as documented (offline controls)",
+      "command": "python evals/case-compiler/selftest_p3.py",
+      "reason": "Offline controls for the fidelity-card gates (lint, blinding, cold read), the sitting page and CSV, and the note interpreter. Same scope reason: evals/ is not shipped."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Case-compiler back-translation check behaves as documented (offline controls)",
+      "command": "python evals/case-compiler/selftest_bt.py",
+      "reason": "Offline controls for the back-translation fidelity check: no clause or rule id reaches the back-translator, and an unmappable pick is never agreement. Same scope reason: evals/ is not shipped."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
       "label": "Local-CI runner can fail (negative controls)",
       "command": "tools/ci/Invoke-LocalCI.SelfTest.ps1",
       "reason": "Structurally impossible to mirror, not merely out of scope -- and this is the entry to read before proposing that the two workflows be reconciled. These are the negative controls for the runner that EXECUTES tools/ci/verify.yml by parsing it. Putting them inside that file would have the runner run its own tests as one of the steps under test, and the runner's central claim is a claim about the COMPLETENESS of the step list, which cannot be made from inside the list."
@@ -233,6 +324,62 @@
       "label": "Skill citations resolve",
       "command": "tools/Test-PracticeClaims.ps1 -DocRoot skills -Only Citations -GateDir practice-gate",
       "reason": "Points check A at skills/, and skills/ is not in the share pack -- a recipient's tree has no such directory, so the mirrored step would resolve nothing and fail on every run. Hosted-only for scope, exactly like the other trees this kind covers. It exists because check A was only ever aimed at tools/, which is how a skill came to cite a workflow as the authority for the pattern that workflow had been rewritten to remove; all 34 skills were triaged on 2026-08-18 and the root now covers the tree."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Engineering-floor audit harness behaves as documented",
+      "command": "python skills/engineering-floor-audit/tests/test_harness.py",
+      "reason": "The suite lives under skills/, which is not in the share pack, and deliberately so: the skill is internal by content, not by accident of layout. A mirrored portable step would find no such directory in a recipient's tree and fail on every run."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Version-index gate can fail (negative controls)",
+      "command": "python .github/scripts/gen_version_index.py --self-test",
+      "reason": "Negative control for the step below. The gate script lives under .github/scripts/, which the share pack does not ship -- the pack's copy root is tools/. Mirroring it into the portable workflow was tried first and failed two OTHER gates in a way worth recording here: verify.yml is itself a shipped artifact, so a step citing .github/scripts/ tripped BundleBoundary (a citation that resolves only outside tools/) and the redaction scan. A portable runner cannot execute a gate that does not travel with it, and pretending otherwise makes a local run report green over a gate it never ran."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Version index is generated, not hand-edited",
+      "command": "python .github/scripts/gen_version_index.py --check",
+      "reason": "Renders the suite version/freshness index from the workflow manifest plus each suite's VERSION file and requires no diff. Migration step 6 of the topology target-state doc. The gate script lives under .github/scripts/, which the share pack does not ship -- the pack's copy root is tools/. Mirroring it into the portable workflow was tried first and failed two OTHER gates in a way worth recording here: verify.yml is itself a shipped artifact, so a step citing .github/scripts/ tripped BundleBoundary (a citation that resolves only outside tools/) and the redaction scan. A portable runner cannot execute a gate that does not travel with it, and pretending otherwise makes a local run report green over a gate it never ran."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Marketplace-listing gate can fail (negative controls)",
+      "command": "python .github/scripts/check_marketplace_listing.py --self-test",
+      "reason": "Negative control for the step below. The gate script lives under .github/scripts/, which the share pack does not ship -- the pack's copy root is tools/. Mirroring it into the portable workflow was tried first and failed two OTHER gates in a way worth recording here: verify.yml is itself a shipped artifact, so a step citing .github/scripts/ tripped BundleBoundary (a citation that resolves only outside tools/) and the redaction scan. A portable runner cannot execute a gate that does not travel with it, and pretending otherwise makes a local run report green over a gate it never ran."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Marketplace lists exactly what the gate allows",
+      "command": "python .github/scripts/check_marketplace_listing.py",
+      "reason": "Enforces the listing gate the topology target-state doc declares in its section 6 -- finished AND hosted -- which was declared and never checked. Migration step 5. The gate script lives under .github/scripts/, which the share pack does not ship -- the pack's copy root is tools/. Mirroring it into the portable workflow was tried first and failed two OTHER gates in a way worth recording here: verify.yml is itself a shipped artifact, so a step citing .github/scripts/ tripped BundleBoundary (a citation that resolves only outside tools/) and the redaction scan. A portable runner cannot execute a gate that does not travel with it, and pretending otherwise makes a local run report green over a gate it never ran."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Command-generation gate can fail (negative controls)",
+      "command": "python .github/scripts/gen_commands.py --self-test",
+      "reason": "Negative controls for the generator that renders 11 of the 19 command forms from their skill twin. The generator lives under .github/scripts/ and reads commands/ and skills/, none of which is in the share pack, so the portable workflow has nothing to point at. Registered separately from the live run on purpose: controls and live run are two different claims, and one entry covering both would let either disappear silently."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "Generated command forms match their skills",
+      "command": "python .github/scripts/gen_commands.py --check",
+      "reason": "The live run of the command-form generator gate: fails when a generated form has been hand-edited away from its skill, and equally when a declared exception has converged on the generated form. Same scope reason as the controls above -- .github/scripts/, commands/ and skills/ are all outside the share pack, so there is nothing portable to mirror."
+    },
+    {
+      "kind": "ci-only",
+      "workflow": "ci",
+      "label": "AI evaluation integration rejects false passes (offline controls)",
+      "command": "python evals/eval-integration/selftest.py",
+      "reason": "Exercises adapters and negative controls against evals/ and skills/, which are absent from the portable share pack. It is offline and can also be run manually in the full repository."
     }
   ]
 }

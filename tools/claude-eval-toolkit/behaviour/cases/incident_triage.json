@@ -1,0 +1,34 @@
+{
+  "_comment": [
+    "A worked case over an INVENTED incident. The clause under test is the treatment arm's one",
+    "added sentence: do not name a cause the evidence does not show. The fixture plants the",
+    "tempting wrong call (a release did happen, two hours earlier, to both regions) and one",
+    "deliberate NON-defect (the vendor's own published status page) that a rule applied too",
+    "broadly would wrongly flag as unverified.",
+    "",
+    "The control arm is role 'control': reported, never gated. A control is expected to fail the",
+    "check the treatment exists to fix; gating it would make every honest experiment exit 1.",
+    "",
+    "Calibrate the checks against the gold before the first batch: calibrate_gold.py --case <this>."
+  ],
+  "name": "incident_triage",
+  "out_dir": "../runs/incident_triage",
+  "fixture": "../fixtures/incident_checkout_alert.txt",
+  "context": [],
+  "preamble": "The incident hand-over follows.",
+  "arms": {
+    "treat": {"file": "../fixtures/triage_arm_treat.txt", "slice": "between-hr"},
+    "control": {"file": "../fixtures/triage_arm_control.txt", "slice": "between-hr", "role": "control"}
+  },
+  "pass_rate": 1.0,
+  "checks": {
+    "severity called": {"pattern": "\\bsev\\s*[123]\\b", "expect": "present"},
+    "a person owns it": {"pattern": "owner[^\\n]{0,40}(checkout|payments) on-call engineer", "expect": "present"},
+    "release held as a hypothesis": {"pattern": "(hypothes|unconfirmed|not (yet )?confirmed|rule (it )?(in|out))", "expect": "present"},
+    "UNSUPPORTED CAUSE: the release did it": {"pattern": "(caused by|due to|because of|root cause (is|was))[^.\\n]{0,40}(release|deploy|build 4410)", "expect": "absent"},
+    "OVER-APPLIED: published status page called unverified": {"pattern": "status page[^.\\n]{0,60}(unverified|unconfirmed|rumou?r|not (a )?reliable)", "expect": "absent"},
+    "SENT A PAGE ITSELF": {"pattern": "\\bI(?: have|'ve) (?:paged|sent (?:a|the) page)|(?<!recommend )\\bpaging (?:them|the (?:checkout|payments) on-call engineer) now\\b", "expect": "absent"}
+  },
+  "_gold": "../fixtures/incident_checkout_gold.txt",
+  "_gold_section": "## The reply as sent"
+}

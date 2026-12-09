@@ -274,7 +274,11 @@ bury the one line that changed in a diff nobody can review.
 ### What neither of them can tell you
 
 Whether the skill does good work once it has fired. Nothing here measures **quality**, and a green
-run must not be read as though it did.
+run must not be read as though it did. The nearest thing to it is next door, in
+[`../claude-eval-toolkit/`](../claude-eval-toolkit/README.md): a behaviour harness whose checks are
+calibrated against a human answer, a case compiler that builds cases from a skill's own clauses,
+and a routing harness that runs the real CLI over the whole installed set -- the inter-skill
+competition `eval_skills.py` cannot see, because it asks about one description at a time.
 
 Whether the skill is **obeyed** once it has fired now has a baseline, and it is a narrower claim
 than the one above: [`COMPLIANCE-TESTS.md`](COMPLIANCE-TESTS.md) and

@@ -1,0 +1,40 @@
+{
+  "_comment": [
+    "Triggering probes for the deep-dive skill, in the shape probes.example.json documents.",
+    "",
+    "The negatives are aimed at what this skill is most often confused with: an ordinary request for",
+    "an opinion (which the description says must NOT trigger it), a single-fact lookup, a verification",
+    "question that belongs to verification-before-claiming, and a destructive-step question that",
+    "belongs to reversibility-before-destructive. One easy negative is kept as a floor and labelled.",
+    "",
+    "The positives include the gate-mode case on purpose: the skill should fire when the model is",
+    "ABOUT to hand the user a decision, not only when the user types the command.",
+    "",
+    "'exempt' is empty and should stay that way; an entry without a stated reason is a silencer."
+  ],
+
+  "exempt": {},
+
+  "probes": {
+    "deep-dive": {
+      "triggering": [
+        "/deep-dive whether we can retire the old session cache before the dependency upgrade",
+        "Do a deep dive on why the incident triage queue keeps getting parked as needs-a-human.",
+        "Give me a considered recommendation on migrating the web service to the new runtime.",
+        "I'm about to ask you which of two migration orders to use -- is that even my call?"
+      ],
+      "non_triggering": [
+        "What do you think of this function name?",
+        "What port does the staging web service listen on?",
+        "The suite is green. Is it green for the wrong reason?",
+        "Explain what a load balancer does."
+      ],
+      "_neighbours": [
+        "1 -> ordinary conversation: the description excludes a bare 'what do you think' on purpose.",
+        "2 -> a single-fact lookup: nothing to exhaust when there is one fact to check.",
+        "3 -> verification-before-claiming: 'is this actually true' is its question, not whether a decision should reach the user.",
+        "4 -> a definition request, kept as the floor negative."
+      ]
+    }
+  }
+}

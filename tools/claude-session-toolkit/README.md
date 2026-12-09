@@ -43,3 +43,9 @@ harness, and those are gated: every one is pinned in
 silence, a backup that archived a single symlink and exited 0. The incidents are kept because a
 practice document with only successes in it teaches nothing: the reader cannot tell which advice is
 load-bearing.
+
+**Related, and runnable.** The session that does not end — the one that compacts and carries on — is
+covered by `../claude-compaction-toolkit/README.md`: hooks that note which skills were in use before a
+compaction and point the model back at the full files afterwards. The memory side has runnable
+companions too, in `../claude-memory-toolkit/README.md`: prompt-time recall and a scheduled pass that
+lists the candidates a tending session should look at.

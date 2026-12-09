@@ -33,9 +33,9 @@
     },
     {
       "file": "tools/claude-worktree-toolkit/README.md",
-      "figure": "25,000",
+      "figure": "109,000",
       "kind": "illustration",
-      "reason": "Arithmetic on two constants in the same sentence -- 182 animals x 141 adjectives. Derived, not measured; it changes only when the word lists change."
+      "reason": "Arithmetic on two constants in the same sentence -- 385 animals x 283 adjectives. Derived, not measured; it changes only when the word lists change."
     }
   ]
 }

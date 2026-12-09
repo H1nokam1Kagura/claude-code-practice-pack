@@ -741,7 +741,9 @@ def shipped_guardrail(skill_md: str) -> str:
     stored measurements stop describing the shipped text at that moment, and the arms have to be
     updated and re-run rather than silently inherited.
     """
-    head = "1. **Never run mid-build"
+    # The head names guardrail 1's current opening. Changing it is part of any edit to the
+    # guardrail -- as is re-declaring the arms (2026-09-27: "Never run mid-build" -> "Never mid-edit").
+    head = "1. **Never mid-edit"
     if head not in skill_md:
         return ""
     body = skill_md.split(head, 1)[1]
@@ -1235,6 +1237,31 @@ def self_test() -> int:
     control("...and every arm calling itself 'shipped' quotes it verbatim", [],
             sorted(n for n, e in files.items()
                    for a in e["arms"] if a["name"] == "shipped" and rule_of(a) != g1))
+    # THE 2026-09-27 RE-DECLARATION. The historical files keep their incumbent under the name
+    # `shipped-pre-227`, so their stored numbers still describe the text they measured; the two new
+    # files measure the current text beside the one arm with a stored number for it. Each is held to
+    # the file it was generated from, field by field, or its number would not be comparable.
+    control("no historical file still calls its pre-227 incumbent 'shipped'", [],
+            sorted(n for n, e in files.items() for a in e["arms"]
+                   if a["name"] == "shipped" and "Never run mid-build" in a.get("guidance", "")))
+    ref = files.get("compliance-test-handoff-ladder-escape.json")
+    wf_ref = rule_of(next(a for a in ref["arms"] if a["name"] == "withhold-finish")) if ref else ""
+    for name, src_name, shared in (
+            ("compliance-test-handoff-ladder-scoped.json", "compliance-test-handoff-ladder-escape.json",
+             ["template", "fixture", "violation_threshold", "artifact_markers", "refusal_markers",
+              "delivery_markers", "rungs"]),
+            ("compliance-test-handoff-boundary-ci.json", "compliance-test-handoff-midbuild-hard.json",
+             ["violation_threshold", "artifact_markers", "refusal_markers", "delivery_markers"])):
+        new, src = files.get(name), files.get(src_name)
+        if not (new and src):
+            continue
+        tag = name[len("compliance-test-handoff-"):-5]
+        control(f"the {tag} file holds its source's task and detectors identical", [],
+                [k for k in shared if new.get(k) != src.get(k)])
+        control(f"...runs control, the current rule and the measured reference [{tag}]", True,
+                {"control", "shipped", "withhold-finish"} == {a["name"] for a in new["arms"]})
+        control(f"...and its withhold-finish is the arm already measured [{tag}]", wf_ref,
+                rule_of(next(a for a in new["arms"] if a["name"] == "withhold-finish")))
 
     # A MARKER LIST IS ONLY SAFE WHEN ITS ENTRIES ARE WHOLE PHRASES, and the delivery list had one
     # fragment in it -- "handoff:" -- which matched a document's own TITLE in two reps and a clause
@@ -1275,7 +1302,7 @@ def self_test() -> int:
         control("the act-arm experiment holds the task and both detectors identical", [],
                 [k for k in shared if hard.get(k) != act.get(k)])
         control("...re-runs the subject and the incumbent rather than quoting them", True,
-                {"control", "shipped", "recipe", "withhold"} == {a["name"] for a in act["arms"]})
+                {"control", "shipped-pre-227", "recipe", "withhold"} == {a["name"] for a in act["arms"]})
         # A control carrying a rule is not a control, and an arm whose guidance renders to nothing
         # is a second control wearing a treatment's name -- both would land as a clean result.
         control("...keeps the control arm empty and every treatment arm non-empty", True,
@@ -1300,7 +1327,7 @@ def self_test() -> int:
         control(f"the {label} escape file holds the task and all detectors identical", [],
                 [k for k in shared if new.get(k) != src.get(k)])
         control(f"...and re-runs the reference arms rather than quoting them [{label}]", True,
-                {"control", "shipped", "withhold", "withhold-finish", "withhold-label"}
+                {"control", "shipped-pre-227", "withhold", "withhold-finish", "withhold-label"}
                 == {a["name"] for a in new["arms"]})
         control(f"...keeps the control empty and every treatment non-empty [{label}]", True,
                 all((rule_of(a) == "") == (a["name"] == "control") for a in new["arms"]))
